@@ -1,0 +1,12 @@
+CollapsedEntities:
+  type: stringset
+  value:
+    size: 6
+    values:
+      - ""
+      - Icons.lspkg/package.native
+      - InteractionKit.lspkg/package.native
+      - Motion.lspkg/package.native
+      - Render
+      - UIKit.lspkg/package.native
+  options: 4
