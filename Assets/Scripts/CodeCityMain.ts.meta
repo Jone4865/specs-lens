@@ -32,7 +32,6 @@
     audio: false
     changedFootprintCm: false
     cityView: false
-    debugColliders: false
     heightRangeCm: false
     infoCard: false
     maxPlateSideCm: false
@@ -67,7 +66,6 @@
       maxPlateSideCm: !<float> 35.000000
       heightRangeCm: !<Vec2> {x: 1.000000, y: 12.000000}
       unchangedHeightScale: 0.600000
-      debugColliders: false
   ScriptTypes:
     -
       {}
@@ -86,4 +84,3 @@
     - '// @input float maxPlateSideCm = 35 {"hint":"Largest plate side (cm)"}'
     - '// @input vec2 heightRangeCm = {1,12} {"hint":"Building height range min/max (cm)"}'
     - '// @input float unchangedHeightScale = 0.6 {"hint":"Unchanged buildings are this fraction of the log height", "widget":"slider", "min":0.3, "max":1, "step":0.05}'
-    - '// @input bool debugColliders {"hint":"Wireframe every collider (takes effect on preview restart)"}'

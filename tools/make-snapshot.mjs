@@ -7,7 +7,7 @@
 // 사용법:
 //   node tools/make-snapshot.mjs --repo-dir <git 폴더> --base <커밋> --head <커밋> \
 //     --name <owner/repo> --export <상수 이름> --out <출력 .ts 경로> [--title "제목"] \
-//     [--exclude <경로 접두어>]...
+//     [--exclude <경로 접두어>]... [--exclude-suffix <끝 문자열>]...
 //
 // 예:
 //   node tools/make-snapshot.mjs --repo-dir ../slab-or-skip --base b70a637 --head 28d36d0 \
@@ -19,14 +19,14 @@ import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 function parseArgs(argv) {
-  const out = { exclude: [] };
+  const out = { exclude: [], "exclude-suffix": [] };
   for (let i = 0; i < argv.length; i++) {
     const key = argv[i];
     if (!key.startsWith("--")) continue;
     const name = key.slice(2);
     const value = argv[i + 1];
     i++;
-    if (name === "exclude") out.exclude.push(value);
+    if (name === "exclude" || name === "exclude-suffix") out[name].push(value);
     else out[name] = value;
   }
   for (const req of ["repo-dir", "base", "head", "name", "export", "out"]) {
@@ -52,7 +52,9 @@ const base = git("rev-parse", "--short", args.base).trim();
 const head = git("rev-parse", "--short", args.head).trim();
 const title = args.title ?? git("log", "-1", "--format=%s", head).trim();
 
-const excluded = (path) => args.exclude.some((prefix) => path.startsWith(prefix));
+const excluded = (path) =>
+  args.exclude.some((prefix) => path.startsWith(prefix)) ||
+  args["exclude-suffix"].some((suffix) => path.endsWith(suffix));
 
 // 머리 커밋의 파일 목록과 크기(바이트)
 const files = new Map();
