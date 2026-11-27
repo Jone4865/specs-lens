@@ -2,18 +2,27 @@
  * Done criterion 3 — 공사 중 건물을 집으면 그 위에 카드가 뜨고 파일 이름, 추가·삭제 줄 수, 커밋 메시지
  * 한 줄이 보인다. 다른 건물을 집으면 카드가 그쪽으로 옮겨 간다.
  *
- * Checks: pinch Building/src/App.tsx -> the single InfoCard appears above that roof, facing the user,
- * with "App.tsx", "+5 / -3", the snapshot commit line and the path; the laptop screen stays clear.
- * Pinch Building/src/components/CardDetail.tsx -> the same card moves above CardDetail with
- * "CardDetail.tsx", "+46 / -26". Pinch Building/src/styles.css -> commit line updates to that file's.
+ * Data-agnostic (active snapshot):
+ *  A = the most-changed file (churn desc, path asc). Pinch -> the single InfoCard appears above that
+ *      roof, facing the user, with its file name, "+adds / -dels", its one-line commit message and
+ *      path; the laptop screen stays clear.
+ *  B = a changed file with a different commit message (farthest from A). Pinch -> the same card moves
+ *      above B and shows B's data.
+ *  C = (if any) a changed binary file (0/0 lines in the data, git numstat "-") -> "+0 / -0".
+ * The commit line is accepted in full, or ellipsized ("…") when the card's two-line budget is
+ * exceeded, as long as the visible part is a prefix covering >= 60 % of the line.
  */
 import {Scenario} from "Leaf.lspkg/Scenarios/scenario/Scenario"
 import {expect} from "Leaf.lspkg/Utils/common/Expect"
 import {findSceneObjectsByName, sleep, waitUntil} from "Leaf.lspkg/Utils/common/Utils"
 import {CodeCityMain} from "../Scripts/CodeCityMain"
+import {RepoFile} from "../Scripts/CodeCity/Data/RepoSnapshot"
 import {
   cameraPos,
+  changedByChurn,
+  changedFiles,
   fileByPath,
+  fileNameOf,
   laptopScreenOcclusion,
   log,
   makeInteractor,
@@ -26,17 +35,38 @@ import {
 
 const CARD_HALF_W = 6
 const CARD_HALF_H = 3
+const ELLIPSIS = "…"
+
+function firstLine(msg: string): string {
+  for (const l of msg.split(/\r\n|\r|\n/)) {
+    const t = l.trim()
+    if (t.length > 0) return t
+  }
+  return ""
+}
+
+function expectCommitShown(path: string, lastCommit: string): void {
+  const actual = textOf("InfoCardCommit")
+  const line = firstLine(lastCommit)
+  if (actual === line) {
+    log(`${path}: commit shown in full "${actual}"`)
+    return
+  }
+  const shownPart = actual.length > 0 && actual.substring(actual.length - 1) === ELLIPSIS ? actual.substring(0, actual.length - 1).replace(/\s+$/, "") : null
+  const ok = shownPart !== null && shownPart.length > 0 && line.indexOf(shownPart) === 0 && shownPart.length >= 0.6 * line.length
+  log(`${path}: commit ellipsized "${actual}" (${shownPart ? shownPart.length : 0}/${line.length} chars of "${line}")`)
+  expect(ok, `InfoCardCommit for ${path} shows the one-line commit message (full or ellipsized prefix)`).toBe(true)
+}
 
 function expectCardFor(main: CodeCityMain, path: string): vec3 {
   const f = fileByPath(path)
-  const fileName = path.substring(path.lastIndexOf("/") + 1)
   const card = req("InfoCard")
   expect(card.isEnabledInHierarchy, `InfoCard shown for ${path}`).toBe(true)
   expect(main.getState().selectedPath, "selectedPath").toBe(path)
-  expect(textOf("InfoCardTitle"), "InfoCardTitle").toBe(fileName)
-  expect(textOf("InfoCardStats"), "InfoCardStats").toBe("+" + f.additions + " / -" + f.deletions)
-  expect(textOf("InfoCardCommit"), "InfoCardCommit (one-line commit message)").toBe(f.lastCommit)
+  expect(textOf("InfoCardTitle"), "InfoCardTitle (file name)").toBe(fileNameOf(path))
+  expect(textOf("InfoCardStats"), "InfoCardStats (+adds / -dels)").toBe("+" + f.additions + " / -" + f.deletions)
   expect(textOf("InfoCardPath"), "InfoCardPath").toBe(path)
+  expectCommitShown(path, f.lastCommit)
 
   // Above the building: card bottom over the roof, building center under the card's width.
   const city = req("City")
@@ -57,6 +87,16 @@ function expectCardFor(main: CodeCityMain, path: string): vec3 {
   return cardPos
 }
 
+async function openCard(main: CodeCityMain, interactor: ReturnType<typeof makeInteractor>, path: string): Promise<void> {
+  await pinch(interactor, "Building/" + path)
+  await waitUntil(
+    () => req("InfoCard").isEnabledInHierarchy && main.getState().selectedPath === path,
+    2000,
+    () => `card did not open for ${path} (selectedPath '${main.getState().selectedPath}')`,
+  )
+  await sleep(150)
+}
+
 @component
 export class CodeCityC3CardScenario extends Scenario {
   async run(): Promise<void> {
@@ -64,32 +104,47 @@ export class CodeCityC3CardScenario extends Scenario {
     const main = await placeCity(interactor)
     expect(req("InfoCard").isEnabledInHierarchy, "InfoCard hidden before any pinch").toBe(false)
 
+    const city = req("City")
+    const posOf = (f: RepoFile): vec3 => toLocal(city, req("Building/" + f.path).getTransform().getWorldPosition())
+    const a = changedByChurn()[0]
+    const pa = posOf(a)
+    const others = changedFiles().filter((f) => f.path !== a.path)
+    expect(others.length > 0, "active snapshot has at least two changed files").toBe(true)
+    const differentCommit = others.filter((f) => firstLine(f.lastCommit) !== firstLine(a.lastCommit))
+    const pool = differentCommit.length > 0 ? differentCommit : others
+    let b = pool[0]
+    for (const f of pool) {
+      if (posOf(f).distance(pa) > posOf(b).distance(pa)) b = f
+    }
+    const binary = changedFiles().find((f) => f.additions === 0 && f.deletions === 0 && f.path !== a.path && f.path !== b.path)
+    log(`A ${a.path} (+${a.additions}/-${a.deletions}), B ${b.path} (+${b.additions}/-${b.deletions}, ${posOf(b).distance(pa).toFixed(1)} cm away), C ${binary ? binary.path : "(no binary changed file)"}`)
+
     // 1. First changed building.
-    await pinch(interactor, "Building/src/App.tsx")
-    await waitUntil(() => req("InfoCard").isEnabledInHierarchy, 2000, () => "InfoCard never appeared")
-    await sleep(150)
-    const pos1 = expectCardFor(main, "src/App.tsx")
-    expect(textOf("InfoCardCommit"), "App.tsx commit text").toBe("Editable sold prices; say plainly when live price search is off")
+    await openCard(main, interactor, a.path)
+    const pos1 = expectCardFor(main, a.path)
     expect(main.getState().laptopScreenClear, "laptopScreenClear with the card shown").toBe(true)
     const occ1 = laptopScreenOcclusion(req("CityAnchor"))
-    log(`screen occlusion with card on App.tsx: ${occ1.blocked}/${occ1.total} ${occ1.blockers.join(", ")}`)
+    log(`screen occlusion with card on ${a.path}: ${occ1.blocked}/${occ1.total} ${occ1.blockers.join(", ")}`)
     expect(occ1.blocked, "camera->screen samples blocked with the card shown").toBe(0)
+    const commitA = textOf("InfoCardCommit")
 
     // 2. Another changed building: the card moves there.
-    await pinch(interactor, "Building/src/components/CardDetail.tsx")
-    await waitUntil(() => main.getState().selectedPath === "src/components/CardDetail.tsx", 2000, () => "selection did not move")
-    await sleep(150)
-    const pos2 = expectCardFor(main, "src/components/CardDetail.tsx")
+    await openCard(main, interactor, b.path)
+    const pos2 = expectCardFor(main, b.path)
     log(`card moved ${pos1.distance(pos2).toFixed(2)} cm`)
     expect(pos1.distance(pos2) > 1, "card moved to the second building").toBe(true)
     expect(findSceneObjectsByName("InfoCard").length, "a single InfoCard exists").toBe(1)
-
-    // 3. A building with a different commit message.
-    await pinch(interactor, "Building/src/styles.css")
-    await waitUntil(() => main.getState().selectedPath === "src/styles.css", 2000, () => "selection did not move")
-    await sleep(150)
-    expectCardFor(main, "src/styles.css")
-    expect(textOf("InfoCardCommit"), "styles.css commit text").toBe("Give the tier dropdown its own chevron, inset from the right edge")
+    if (firstLine(a.lastCommit) !== firstLine(b.lastCommit)) {
+      expect(textOf("InfoCardCommit") !== commitA, "commit line updated for the second building").toBe(true)
+    }
     expect(main.getState().laptopScreenClear, "laptopScreenClear with the card moved").toBe(true)
+
+    // 3. A binary file: no line counts in the data -> "+0 / -0".
+    if (binary) {
+      await openCard(main, interactor, binary.path)
+      expectCardFor(main, binary.path)
+      expect(textOf("InfoCardStats"), "binary file stats").toBe("+0 / -0")
+      expect(main.getState().laptopScreenClear, "laptopScreenClear with the card on the binary file").toBe(true)
+    }
   }
 }

@@ -8,10 +8,13 @@
  */
 import { RepoSnapshot } from "./CodeCity/Data/RepoSnapshot";
 import { SNAPSHOT_SLAB_OR_SKIP } from "./CodeCity/Data/SnapshotSlabOrSkip";
+import { SNAPSHOT_SPECS_LENS_BUILD } from "./CodeCity/Data/SnapshotSpecsLensBuild";
 
-export const DEFAULT_SNAPSHOT_ID = "slab-or-skip";
+/** Demo default: the range CLAD changed while building this lens (2a755fb -> 89aea87). */
+export const DEFAULT_SNAPSHOT_ID = "specs-lens-build";
 
 const REGISTRY: { [id: string]: RepoSnapshot } = {
+  "specs-lens-build": SNAPSHOT_SPECS_LENS_BUILD,
   "slab-or-skip": SNAPSHOT_SLAB_OR_SKIP,
 };
 

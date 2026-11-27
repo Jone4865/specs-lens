@@ -2664,7 +2664,6 @@
   Enabled: true
   ScriptAsset: !<reference> 114aaacb-1347-47c1-916f-2f70fe1c33c6
   ScriptInputsDefault:
-    snapshotId: true
     changedFootprintCm: true
     minPlateSideCm: true
     maxPlateSideCm: true
@@ -2682,7 +2681,7 @@
       plateHud: !<MappingBased.AssignableType_6> 7921eb61-770a-4a03-8754-a5d8c56ad9cf
       opaqueMaterial: !<reference.Material> 47e83ff0-bfb4-4083-b97f-196a6a9c1bb9
       translucentMaterial: !<reference.Material> 209888d1-7fd9-4fd5-ab01-7c95e37d4dd6
-      snapshotId: slab-or-skip
+      snapshotId: specs-lens-build
       changedFootprintCm: 3.200000
       minPlateSideCm: !<float> 20.000000
       maxPlateSideCm: !<float> 35.000000

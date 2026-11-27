@@ -80,7 +80,7 @@ export class CodeCityMain extends BaseScriptComponent {
   // ----- Settings -----
   @input
   @hint("Bundled snapshot id (see CodeCitySnapshots.ts)")
-  snapshotId: string = "slab-or-skip";
+  snapshotId: string = "specs-lens-build";
 
   @input
   @widget(new SliderWidget(3, 6, 0.1))

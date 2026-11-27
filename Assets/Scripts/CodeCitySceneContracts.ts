@@ -68,6 +68,21 @@ export function districtName(folder: string): string {
 }
 
 /**
+ * Grab strip of a zoomable district (child of District/<folder>, routes to the same zoom):
+ * 'DistrictHandle/' + folder, e.g. 'DistrictHandle/src'.
+ */
+export function districtHandleName(folder: string): string {
+  return "DistrictHandle/" + folder;
+}
+
+/**
+ * Building-free grab strip along the FRONT (+z, toward the user) edge of every zoomable district.
+ * depthCm: nominal strip depth; minDepthCm: floor kept even under overflow clamping (footprints shrink
+ * first); buildingGapCm: clearance between the strip and the first building row.
+ */
+export const DISTRICT_HANDLE = { depthCm: 2.0, minDepthCm: 1.8, buildingGapCm: 0.3 };
+
+/**
  * Loose-file district of `folder` (files sitting directly in it):
  * '' -> 'District/(root)', 'src' -> 'District/src/*'.
  */
@@ -262,6 +277,11 @@ export interface DistrictSlot {
   depth: number;
   /** Every file placed in this district (all descendants for a folder district). */
   filePaths: string[];
+  /**
+   * Depth of the building-free grab strip along the district's front (+z) edge, spanning its full
+   * width. Zoomable districts: ~DISTRICT_HANDLE.depthCm (>= minDepthCm). Loose districts: 0.
+   */
+  handleDepthCm?: number;
 }
 
 export interface LayoutResult {

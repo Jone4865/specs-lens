@@ -21,6 +21,7 @@
  */
 import {
   BuildingSlot,
+  DISTRICT_HANDLE,
   DistrictSlot,
   LayoutConfig,
   LayoutResult,
@@ -309,7 +310,14 @@ function districtWeight(g: DistrictGroup, fpU: number, fpC: number, cfg: LayoutC
     maxFp = Math.max(maxFp, g.files[i].changed ? fpC : fpU);
   }
   const minDim = maxFp + 2 * cfg.districtPaddingCm + cfg.districtGapCm;
-  return Math.max(side * side, minDim * minDim * floorK);
+  // Zoomable districts also need the front grab strip (it replaces the front padding).
+  const extra = g.loose ? 0 : Math.max(0, frontReserve(cfg) - cfg.districtPaddingCm);
+  return Math.max(side * (side + extra), minDim * (minDim + extra) * floorK);
+}
+
+/** Front (+z) band of a zoomable district kept free of buildings: grab strip + clearance. */
+function frontReserve(cfg: LayoutConfig): number {
+  return Math.max(cfg.districtPaddingCm, DISTRICT_HANDLE.depthCm + DISTRICT_HANDLE.buildingGapCm);
 }
 
 /**
@@ -375,22 +383,28 @@ function evaluateOnce(
     const depth = Math.max(0, r.z1 - r.z0 - 2 * inset);
     const cx = (r.x0 + r.x1) / 2;
     const cz = (r.z0 + r.z1) / 2;
-    districts.push({
+    const zoomable = !g.loose;
+    const frontEdge = cz + depth / 2;
+    const slot: DistrictSlot = {
       name: g.name,
       folder: g.folder,
       loose: g.loose,
-      zoomable: !g.loose,
+      zoomable: zoomable,
       x: cx,
       z: cz,
       width: width,
       depth: depth,
       filePaths: g.files.map((m) => m.file.path).sort(cmpStr),
-    });
+      handleDepthCm: 0,
+    };
+    districts.push(slot);
 
     const minX = cx - width / 2 + pad;
     const maxX = cx + width / 2 - pad;
     const minZ = cz - depth / 2 + pad;
-    const maxZ = cz + depth / 2 - pad;
+    // Zoomable: buildings are packed only BEHIND the front grab strip (rows start at maxZ, go -z).
+    const maxZ = frontEdge - (zoomable ? frontReserve(cfg) : pad);
+    let frontClear = depth;
     let rowTop = maxZ;
     let cursorX = minX;
     let rowDepth = 0;
@@ -416,12 +430,20 @@ function evaluateOnce(
         if (clampOverflow) {
           x = clampAxis(x, fp, minX, maxX);
           z = clampAxis(z, fp, minZ, maxZ);
+          if (zoomable) {
+            // A too-shallow district centers the footprint; never let it eat the strip's floor.
+            z = Math.min(z, frontEdge - DISTRICT_HANDLE.minDepthCm - fp / 2);
+          }
         }
       }
+      frontClear = Math.min(frontClear, frontEdge - (z + fp / 2));
       placements.set(m.file.path, { x: x, z: z, fp: fp });
       cursorX += fp + gap;
       rowDepth = Math.max(rowDepth, fp);
       rowCount++;
+    }
+    if (zoomable) {
+      slot.handleDepthCm = Math.max(0, Math.min(DISTRICT_HANDLE.depthCm, depth, frontClear));
     }
   }
 

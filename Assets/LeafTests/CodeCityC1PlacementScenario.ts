@@ -8,6 +8,9 @@
  * the plate exactly there (placing -> rising -> placed), the ghost hides, CityPlate appears, buildings
  * grow from ~0 to full height; the plate lies left of the laptop; the laptop screen is clear
  * (Lens surface + an independent camera->screen occlusion cast).
+ *
+ * Data-agnostic: the plate side comes from getState() (it grows with the active snapshot) and the
+ * building watched during the rise is the active snapshot's most-changed file.
  */
 import {Scenario} from "Leaf.lspkg/Scenarios/scenario/Scenario"
 import {expect} from "Leaf.lspkg/Utils/common/Expect"
@@ -18,6 +21,7 @@ import {
   boxExtents,
   cameraForward,
   cameraPos,
+  changedByChurn,
   findByPrefix,
   getPlacement,
   laptopScreenOcclusion,
@@ -119,7 +123,9 @@ export class CodeCityC1PlacementScenario extends Scenario {
 
     // --- 4. Drop: pinch PlateGhost where it is ---
     const preDrop = toLocal(deskRoot, anchor.getTransform().getWorldPosition())
-    const cardDetailRoot = req("Building/src/components/CardDetail.tsx")
+    // Watch the most-changed building of the active snapshot rise (any building would do).
+    const watched = changedByChurn()[0].path
+    const watchedRoot = req("Building/" + watched)
     const phases: string[] = []
     let minRiseScale = Infinity
     let sampling = true
@@ -127,7 +133,7 @@ export class CodeCityC1PlacementScenario extends Scenario {
       while (sampling) {
         const p = main.getState().phase
         if (phases.length === 0 || phases[phases.length - 1] !== p) phases.push(p)
-        if (p === "rising") minRiseScale = Math.min(minRiseScale, cardDetailRoot.getTransform().getLocalScale().y)
+        if (p === "rising") minRiseScale = Math.min(minRiseScale, watchedRoot.getTransform().getLocalScale().y)
         await nextFrame()
       }
     })()
@@ -140,11 +146,11 @@ export class CodeCityC1PlacementScenario extends Scenario {
     await sampler
     const finalPhase = main.getState().phase
     if (phases[phases.length - 1] !== finalPhase) phases.push(finalPhase)
-    log(`phases seen: ${phases.join(" -> ")}; min building scale while rising ${minRiseScale}`)
+    log(`phases seen: ${phases.join(" -> ")}; min scale of Building/${watched} while rising ${minRiseScale}`)
     expect(phases.indexOf("rising") > 0, "phase left 'placing' into 'rising'").toBe(true)
     expect(phases[phases.length - 1], "phase ends 'placed'").toBe("placed")
     expect(minRiseScale < 0.5, "buildings rise from (near) zero height").toBe(true)
-    expect(Math.abs(cardDetailRoot.getTransform().getLocalScale().y - 1) < 1e-3, "buildings at full height after the rise").toBe(true)
+    expect(Math.abs(watchedRoot.getTransform().getLocalScale().y - 1) < 1e-3, "buildings at full height after the rise").toBe(true)
 
     expect(req("PlateGhost").isEnabledInHierarchy, "PlateGhost hidden after the drop").toBe(false)
     expect(req("CityPlate").isEnabledInHierarchy, "CityPlate shown after the drop").toBe(true)

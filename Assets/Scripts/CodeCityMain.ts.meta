@@ -78,7 +78,7 @@
     - '// @input AssignableType_6 plateHud {"hint":"CodeCityPlateHudUI on CodeCity/DeskRoot/CityAnchor/CityUI"}'
     - '// @input Asset.Material opaqueMaterial {"hint":"Assets/Materials/CodeCityUnlitOpaque (Unlit, white)"}'
     - '// @input Asset.Material translucentMaterial {"hint":"Assets/Materials/CodeCityUnlitTranslucent (Unlit, Normal blend, depth write off)"}'
-    - '// @input string snapshotId = "slab-or-skip" {"hint":"Bundled snapshot id (see CodeCitySnapshots.ts)"}'
+    - '// @input string snapshotId = "specs-lens-build" {"hint":"Bundled snapshot id (see CodeCitySnapshots.ts)"}'
     - '// @input float changedFootprintCm = 3.2 {"hint":"Footprint of a changed building (cm, never below 3)", "widget":"slider", "min":3, "max":6, "step":0.1}'
     - '// @input float minPlateSideCm = 20 {"hint":"Smallest plate side (cm)"}'
     - '// @input float maxPlateSideCm = 35 {"hint":"Largest plate side (cm)"}'

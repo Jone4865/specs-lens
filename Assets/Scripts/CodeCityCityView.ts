@@ -22,6 +22,7 @@ import {
   BuildingVisualInfo,
   LEVELS,
   NAMES,
+  districtHandleName,
   CARD_ROOF_CLEARANCE_CM,
   CARD_NEIGHBOR_RADIUS_CM,
 } from "./CodeCitySceneContracts";
@@ -37,6 +38,10 @@ import {
 const FOLDER_DISTRICT_COLOR = new vec4(0.7, 0.9, 1, 0.28);
 const LOOSE_DISTRICT_COLOR = new vec4(0.7, 0.88, 1, 0.16);
 const DISTRICT_HOVER_ALPHA_BOOST = 0.2;
+/** Front grab strip of a zoomable district: a touch brighter / more opaque than its floor (additive-safe). */
+const DISTRICT_HANDLE_COLOR = new vec4(0.85, 0.97, 1, 0.46);
+/** Strip slab thickness; it sits on the district top (bottom at LEVELS.groundY). */
+const DISTRICT_HANDLE_THICKNESS_CM = 0.06;
 const RELAYOUT_DURATION_SEC = 0.5;
 const RISE_SPREAD_FRACTION = 0.45;
 const RISE_EACH_FRACTION = 0.55;
@@ -46,6 +51,9 @@ interface DistrictEntry {
   slot: DistrictSlot;
   box: SceneObject;
   interactable: Interactable | null;
+  /** DistrictHandle/<folder> child (zoomable districts only); its pinch bubbles to `interactable`. */
+  handle: SceneObject | null;
+  handleInteractable: Interactable | null;
   baseColor: vec4;
   hovered: boolean;
   dead: boolean;
@@ -124,6 +132,9 @@ export class CodeCityCityView extends BaseScriptComponent {
 
   private pendingDestroy: SceneObject[] = [];
   private destroyCountdown = 0;
+  /** Frame counter + last frame a district zoom fired (a handle pinch reaches the district twice: trickle + bubble). */
+  private frameIndex = 0;
+  private districtPinchFrame = -1;
 
   onAwake(): void {
     this.palette = {
@@ -205,6 +216,7 @@ export class CodeCityCityView extends BaseScriptComponent {
     for (const entry of this.districts) {
       entry.dead = true;
       entry.box.name = entry.box.name + "~old";
+      if (entry.handle) entry.handle.name = entry.handle.name + "~old";
       entry.box.enabled = false;
       this.pendingDestroy.push(entry.box);
     }
@@ -346,7 +358,16 @@ export class CodeCityCityView extends BaseScriptComponent {
         base,
         true
       );
-      const entry: DistrictEntry = { slot, box, interactable: null, baseColor: base, hovered: false, dead: false };
+      const entry: DistrictEntry = {
+        slot,
+        box,
+        interactable: null,
+        handle: null,
+        handleInteractable: null,
+        baseColor: base,
+        hovered: false,
+        dead: false,
+      };
       if (slot.zoomable) {
         addBoxCollider(box, vec3.one());
         const it = box.createComponent(Interactable.getTypeName()) as Interactable;
@@ -355,9 +376,39 @@ export class CodeCityCityView extends BaseScriptComponent {
         it.onTriggerEnd.add((e: InteractorEvent) => this.handleDistrictPinch(entry, e));
         it.enabled = this.interactive;
         entry.interactable = it;
+        this.buildDistrictHandle(entry);
       }
       this.districts.push(entry);
     }
+  }
+
+  /**
+   * Building-free grab strip on the district's FRONT (+z) edge, full width, as a child of the
+   * District/<folder> box (local space = unit cube scaled to width x thickness x depth). It has its
+   * own collider + Interactable WITHOUT handlers: IK bubbles its hover/trigger to the parent district
+   * Interactable, so pinching the strip zooms exactly like pinching the district.
+   */
+  private buildDistrictHandle(entry: DistrictEntry): void {
+    const slot = entry.slot;
+    const depth = Math.min(slot.handleDepthCm || 0, slot.depth);
+    if (!(depth > 0.01) || !(slot.depth > 0.01) || !(slot.width > 0.01)) return;
+    const t = LEVELS.districtThicknessCm;
+    const centerY = (LEVELS.groundY + DISTRICT_HANDLE_THICKNESS_CM / 2 - LEVELS.districtCenterY) / t;
+    const centerZ = 0.5 - depth / (2 * slot.depth);
+    const handle = makeBox(
+      entry.box,
+      districtHandleName(slot.folder),
+      new vec3(0, centerY, centerZ),
+      new vec3(1, DISTRICT_HANDLE_THICKNESS_CM / t, depth / slot.depth),
+      DISTRICT_HANDLE_COLOR,
+      true
+    );
+    // Collider FIRST: IK registers colliders inside the Interactable's onAwake (runs inline).
+    addBoxCollider(handle, vec3.one());
+    const hit = handle.createComponent(Interactable.getTypeName()) as Interactable;
+    hit.enabled = this.interactive;
+    entry.handle = handle;
+    entry.handleInteractable = hit;
   }
 
   // -------------------------------------------------------------------------
@@ -382,6 +433,7 @@ export class CodeCityCityView extends BaseScriptComponent {
     });
     for (const entry of this.districts) {
       if (entry.interactable) entry.interactable.enabled = this.interactive;
+      if (entry.handleInteractable) entry.handleInteractable.enabled = this.interactive;
     }
   }
 
@@ -391,6 +443,11 @@ export class CodeCityCityView extends BaseScriptComponent {
     const c = entry.baseColor;
     const color = hovered ? new vec4(c.x, c.y, c.z, Math.min(1, c.w + DISTRICT_HOVER_ALPHA_BOOST)) : c;
     setBoxColor(entry.box, color, true);
+    if (entry.handle) {
+      const h = DISTRICT_HANDLE_COLOR;
+      const hc = hovered ? new vec4(h.x, h.y, h.z, Math.min(1, h.w + DISTRICT_HOVER_ALPHA_BOOST)) : h;
+      setBoxColor(entry.handle, hc, true);
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -403,26 +460,32 @@ export class CodeCityCityView extends BaseScriptComponent {
 
   private handleDistrictPinch(entry: DistrictEntry, e: InteractorEvent): void {
     if (entry.dead || !this.canPinch()) return;
+    // A strip pinch reaches this handler in both the trickle-down and bubble-up phases: zoom once.
+    if (this.districtPinchFrame === this.frameIndex) return;
     if (this.rejectPinchThroughUnchanged && e && e.interactor) {
       const start = e.interactor.startPoint;
       const dir = e.interactor.direction;
-      if (start && dir && this.rayHitsUnchanged(start, dir)) return;
+      if (start && dir && this.rayHitsUnchanged(start, dir, entry)) return;
     }
+    this.districtPinchFrame = this.frameIndex;
     this.districtPinchedEvent.invoke(entry.slot.folder);
   }
 
   /**
    * Ray (world space) vs every enabled unchanged building AABB, tested in City-local space. Only the
-   * segment from the ray origin to the aimed point on the district tops (y = groundY) can occlude:
-   * anything past it is behind the target, so a pinch on an empty district patch is never rejected.
+   * segment from the ray origin to the aimed point can occlude: the strip top when the ray lands on
+   * this district's grab strip, else the district tops (y = groundY). Anything past it is behind the
+   * target, so a pinch on the strip or an empty district patch is never rejected.
    */
-  private rayHitsUnchanged(startWorld: vec3, dirWorld: vec3): boolean {
+  private rayHitsUnchanged(startWorld: vec3, dirWorld: vec3, entry: DistrictEntry): boolean {
     const inv = this.getSceneObject().getTransform().getInvertedWorldTransform();
     const o = inv.multiplyPoint(startWorld);
     const d = inv.multiplyDirection(dirWorld).normalize();
     if (d.y > -1e-6) return false;
-    const tTarget = (LEVELS.groundY - o.y) / d.y;
+    let tTarget = (LEVELS.groundY - o.y) / d.y;
     if (!(tTarget > 0)) return false;
+    const tStrip = this.rayStripT(o, d, entry);
+    if (tStrip !== null && tStrip > 0 && tStrip < tTarget) tTarget = tStrip;
     let hit = false;
     this.buildings.forEach((parts) => {
       if (hit || parts.slot.changed || !parts.root.enabled) return;
@@ -433,6 +496,23 @@ export class CodeCityCityView extends BaseScriptComponent {
       if (this.slabHit(o, d, min, max, tTarget)) hit = true;
     });
     return hit;
+  }
+
+  /** City-local ray t where it enters the top of `entry`'s grab strip, or null when it misses the strip. */
+  private rayStripT(o: vec3, d: vec3, entry: DistrictEntry): number | null {
+    const s = entry.slot;
+    const depth = Math.min(s.handleDepthCm || 0, s.depth);
+    if (!entry.handle || !(depth > 0) || d.y > -1e-6) return null;
+    const tops = [LEVELS.groundY + DISTRICT_HANDLE_THICKNESS_CM, LEVELS.groundY];
+    const front = s.z + s.depth / 2;
+    for (const y of tops) {
+      const t = (y - o.y) / d.y;
+      if (!(t > 0)) continue;
+      const px = o.x + d.x * t;
+      const pz = o.z + d.z * t;
+      if (Math.abs(px - s.x) <= s.width / 2 + 1e-4 && pz <= front + 1e-4 && pz >= front - depth - 1e-4) return t;
+    }
+    return null;
   }
 
   /** True when the ray overlaps the box for a positive length within t in [0, tMax]. */
@@ -467,6 +547,7 @@ export class CodeCityCityView extends BaseScriptComponent {
   // -------------------------------------------------------------------------
 
   private onUpdate(): void {
+    this.frameIndex++;
     const dt = getDeltaTime();
     if (this.destroyCountdown > 0) {
       this.destroyCountdown--;
