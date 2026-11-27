@@ -18,6 +18,11 @@
  *
  * size reason: one cohesive pure algorithm (metrics + grouping + treemap + shelf pack + footprint
  * search) that shares private types; splitting it would add a second shared-state module.
+ *
+ * No-overlap guarantee: a layout is only accepted when every building has its own cell inside its
+ * district (behind the zoomable grab strip). Dense levels shrink footprints for that level only:
+ * unchanged first (down to DENSE_MIN_UNCHANGED_CM), then changed (down to DENSE_MIN_CHANGED_CM, always
+ * strictly larger than unchanged); if even that overflows, each overflowing district gets a fitted grid.
  */
 import {
   BuildingSlot,
@@ -38,6 +43,11 @@ const MIN_BUILDING_HEIGHT_CM = 0.6;
 const FOOTPRINT_STEP_CM = 0.1;
 /** Small-district weight floors tried in order: weight >= (maxFp + 2*padding + gap)^2 * k. */
 const WEIGHT_FLOOR_FACTORS = [2.5, 2, 3, 1.5, 4, 1];
+/** Dense levels only: footprint floors below the nominal minimums (changed stays > unchanged). */
+const DENSE_MIN_UNCHANGED_CM = 0.6;
+const DENSE_MIN_CHANGED_CM = 1.6;
+/** Smallest district inset used by the last-resort fitted grid when padding leaves no room. */
+const GRID_MIN_PAD_CM = 0.1;
 
 interface FileMetrics {
   file: RepoFile;
@@ -99,7 +109,9 @@ export function childFolders(snapshot: RepoSnapshot, folder: string): string[] {
 /**
  * Lays out the city for `folder` ('' = whole repository). With fixedPlateSideCm undefined the plate
  * side is searched minPlateSideCm..maxPlateSideCm at nominal footprints; otherwise (or when nothing
- * fits) the side is fixed and footprints shrink (unchanged first, then changed) until everything fits.
+ * fits) the side is fixed and footprints shrink for this level only: unchanged first, then changed, then
+ * the dense floors (unchanged 0.6, changed 1.6 cm), until every building has its own cell. Buildings never
+ * overlap; when even the dense floors overflow, overflowing districts get a fitted grid (fits = false).
  */
 export function computeCityLayout(
   snapshot: RepoSnapshot,
@@ -148,8 +160,27 @@ export function computeCityLayout(
         chosen = c;
       }
     }
+    // Dense level: unchanged below its nominal floor first, then changed below its floor.
+    const minC = cSteps[cSteps.length - 1];
+    const denseU = Math.min(minU, DENSE_MIN_UNCHANGED_CM);
+    const denseC = Math.max(Math.min(minC, DENSE_MIN_CHANGED_CM), denseU + FOOTPRINT_STEP_CM);
+    const u3 = descendingSteps(minU, denseU);
+    for (let i = 1; i < u3.length && chosen === null; i++) {
+      const c = evaluateCandidate(groups, side, u3[i], minC, cfg, false);
+      if (c.fits) {
+        chosen = c;
+      }
+    }
+    const c4 = descendingSteps(minC, denseC);
+    for (let i = 1; i < c4.length && chosen === null; i++) {
+      const c = evaluateCandidate(groups, side, denseU, c4[i], cfg, false);
+      if (c.fits) {
+        chosen = c;
+      }
+    }
     if (chosen === null) {
-      chosen = evaluateCandidate(groups, side, minU, cSteps[cSteps.length - 1], cfg, true);
+      // Last resort: every overflowing district gets a fitted grid (smaller, never overlapping).
+      chosen = evaluateCandidate(groups, side, denseU, denseC, cfg, true);
       chosen.fits = false;
     }
   }
@@ -330,11 +361,11 @@ function evaluateCandidate(
   fpU: number,
   fpC: number,
   cfg: LayoutConfig,
-  clampOverflow: boolean
+  gridFallback: boolean
 ): Candidate {
   let first: Candidate | null = null;
   for (let i = 0; i < WEIGHT_FLOOR_FACTORS.length; i++) {
-    const c = evaluateOnce(groups, plateSideCm, fpU, fpC, cfg, clampOverflow, WEIGHT_FLOOR_FACTORS[i]);
+    const c = evaluateOnce(groups, plateSideCm, fpU, fpC, cfg, gridFallback, WEIGHT_FLOOR_FACTORS[i]);
     if (c.fits) {
       return c;
     }
@@ -351,7 +382,7 @@ function evaluateOnce(
   fpU: number,
   fpC: number,
   cfg: LayoutConfig,
-  clampOverflow: boolean,
+  gridFallback: boolean,
   floorK: number
 ): Candidate {
   const region = plateSideCm - 2 * cfg.plateMarginCm;
@@ -376,6 +407,8 @@ function evaluateOnce(
   const pad = cfg.districtPaddingCm;
   const gap = cfg.buildingGapCm;
 
+  let usedC = fpC;
+  let usedU = fpU;
   for (let d = 0; d < weighted.length; d++) {
     const g = weighted[d].g;
     const r = rects[d];
@@ -404,58 +437,128 @@ function evaluateOnce(
     const minZ = cz - depth / 2 + pad;
     // Zoomable: buildings are packed only BEHIND the front grab strip (rows start at maxZ, go -z).
     const maxZ = frontEdge - (zoomable ? frontReserve(cfg) : pad);
-    let frontClear = depth;
-    let rowTop = maxZ;
-    let cursorX = minX;
-    let rowDepth = 0;
-    let rowCount = 0;
-    for (let i = 0; i < g.files.length; i++) {
-      const m = g.files[i];
-      const fp = m.changed ? fpC : fpU;
-      if (rowCount > 0 && cursorX + fp > maxX + EPS) {
-        rowTop -= rowDepth + gap;
-        cursorX = minX;
-        rowDepth = 0;
-        rowCount = 0;
+    let packed = shelfPack(g.files, fpU, fpC, gap, minX, maxX, minZ, maxZ);
+    if (packed === null) {
+      fits = false;
+      if (gridFallback) {
+        packed = gridPack(g.files, fpU, fpC, gap, cx, cz, width, depth, zoomable, cfg);
       }
-      let x = cursorX + fp / 2;
-      let z = rowTop - fp / 2;
-      const inside =
-        x - fp / 2 >= minX - EPS &&
-        x + fp / 2 <= maxX + EPS &&
-        z - fp / 2 >= minZ - EPS &&
-        z + fp / 2 <= maxZ + EPS;
-      if (!inside) {
-        fits = false;
-        if (clampOverflow) {
-          x = clampAxis(x, fp, minX, maxX);
-          z = clampAxis(z, fp, minZ, maxZ);
-          if (zoomable) {
-            // A too-shallow district centers the footprint; never let it eat the strip's floor.
-            z = Math.min(z, frontEdge - DISTRICT_HANDLE.minDepthCm - fp / 2);
-          }
+    }
+    let frontClear = depth;
+    if (packed !== null) {
+      for (let i = 0; i < packed.length; i++) {
+        const pl = packed[i];
+        frontClear = Math.min(frontClear, frontEdge - (pl.z + pl.fp / 2));
+        placements.set(g.files[i].file.path, pl);
+        if (g.files[i].changed) {
+          usedC = Math.min(usedC, pl.fp);
+        } else {
+          usedU = Math.min(usedU, pl.fp);
         }
       }
-      frontClear = Math.min(frontClear, frontEdge - (z + fp / 2));
-      placements.set(m.file.path, { x: x, z: z, fp: fp });
-      cursorX += fp + gap;
-      rowDepth = Math.max(rowDepth, fp);
-      rowCount++;
     }
     if (zoomable) {
       slot.handleDepthCm = Math.max(0, Math.min(DISTRICT_HANDLE.depthCm, depth, frontClear));
     }
   }
 
-  return { plateSideCm: plateSideCm, fpU: fpU, fpC: fpC, fits: fits, districts: districts, placements: placements };
+  return { plateSideCm: plateSideCm, fpU: usedU, fpC: usedC, fits: fits, districts: districts, placements: placements };
 }
 
-/** Keeps a footprint of side fp inside [lo, hi]; centers it when the span is smaller than fp. */
-function clampAxis(c: number, fp: number, lo: number, hi: number): number {
-  if (hi - lo >= fp) {
-    return Math.min(Math.max(c, lo + fp / 2), hi - fp / 2);
+/**
+ * Shelf pack (rows left->right from the front edge maxZ toward -z). Returns one placement per file in
+ * `files` order, or null when any footprint would leave [minX,maxX] x [minZ,maxZ] (never overlaps).
+ */
+function shelfPack(
+  files: FileMetrics[],
+  fpU: number,
+  fpC: number,
+  gap: number,
+  minX: number,
+  maxX: number,
+  minZ: number,
+  maxZ: number
+): Placement[] | null {
+  const out: Placement[] = [];
+  let rowTop = maxZ;
+  let cursorX = minX;
+  let rowDepth = 0;
+  let rowCount = 0;
+  for (let i = 0; i < files.length; i++) {
+    const fp = files[i].changed ? fpC : fpU;
+    if (rowCount > 0 && cursorX + fp > maxX + EPS) {
+      rowTop -= rowDepth + gap;
+      cursorX = minX;
+      rowDepth = 0;
+      rowCount = 0;
+    }
+    const x = cursorX + fp / 2;
+    const z = rowTop - fp / 2;
+    if (x - fp / 2 < minX - EPS || x + fp / 2 > maxX + EPS || z - fp / 2 < minZ - EPS || z + fp / 2 > maxZ + EPS) {
+      return null;
+    }
+    out.push({ x: x, z: z, fp: fp });
+    cursorX += fp + gap;
+    rowDepth = Math.max(rowDepth, fp);
+    rowCount++;
   }
-  return (lo + hi) / 2;
+  return out;
+}
+
+/**
+ * Last-resort pack for a district whose shelf pack overflowed even at the dense floors: one square cell
+ * per file (largest cell size whose cols x rows grid fits), each footprint centered in its own cell and
+ * no larger than cell - gap, so buildings never overlap. Changed keeps fpC/fpU ratio over unchanged.
+ * Zoomable districts keep the grab strip (nominal reserve, else DISTRICT_HANDLE.minDepthCm).
+ */
+function gridPack(
+  files: FileMetrics[],
+  fpU: number,
+  fpC: number,
+  gap: number,
+  cx: number,
+  cz: number,
+  width: number,
+  depth: number,
+  zoomable: boolean,
+  cfg: LayoutConfig
+): Placement[] {
+  const frontEdge = cz + depth / 2;
+  let pad = cfg.districtPaddingCm;
+  let reserve = zoomable ? frontReserve(cfg) : pad;
+  if (width - 2 * pad <= EPS || depth - pad - reserve <= EPS) {
+    pad = GRID_MIN_PAD_CM;
+    reserve = zoomable ? DISTRICT_HANDLE.minDepthCm + GRID_MIN_PAD_CM : pad;
+  }
+  const minX = cx - width / 2 + pad;
+  const availW = Math.max(EPS, width - 2 * pad);
+  const maxZ = frontEdge - reserve;
+  const availD = Math.max(EPS, depth - pad - reserve);
+  const n = files.length;
+  let bestCell = 0;
+  let bestCols = 1;
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const cell = Math.min(availW / cols, availD / rows);
+    if (cell > bestCell + EPS) {
+      bestCell = cell;
+      bestCols = cols;
+    }
+  }
+  const g = Math.min(gap, bestCell * 0.2);
+  const cFp = Math.max(EPS, Math.min(fpC, bestCell - g));
+  const uFp = Math.max(EPS, Math.min(fpU, cFp * (fpU / Math.max(fpC, EPS))));
+  const out: Placement[] = [];
+  for (let i = 0; i < n; i++) {
+    const col = i % bestCols;
+    const row = Math.floor(i / bestCols);
+    out.push({
+      x: minX + (col + 0.5) * bestCell,
+      z: maxZ - (row + 0.5) * bestCell,
+      fp: files[i].changed ? cFp : uFp,
+    });
+  }
+  return out;
 }
 
 /**

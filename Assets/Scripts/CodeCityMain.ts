@@ -237,8 +237,22 @@ export class CodeCityMain extends BaseScriptComponent {
     print(
       "CodeCityMain: snapshot '" + this.resolvedSnapshotId + "' — " + this.snapshot.files.length + " files, " +
         this.state.getTotalChanged() + " changed, plate " + side + " cm, side " + this.placement.getCitySide() +
-        (this.rootLayout.fits ? "" : " (layout overflow: footprints clamped)")
+        this.densitySuffix(this.rootLayout)
     );
+  }
+
+  /** Accurate startup note when the overview had to shrink footprints to keep one cell per building. */
+  private densitySuffix(layout: LayoutResult): string {
+    const cfg = this.layoutConfig;
+    const c = layout.changedFootprintCm;
+    const u = layout.unchangedFootprintCm;
+    if (cfg && c >= cfg.changedFootprintCm - 1e-6 && u >= cfg.unchangedFootprintCm - 1e-6) {
+      return "";
+    }
+    const sizes = "changed " + c.toFixed(1) + " cm / unchanged " + u.toFixed(1) + " cm";
+    return layout.fits
+      ? " (dense: overview footprints shrunk to " + sizes + "; zoom in for full size)"
+      : " (very dense: overview packed into per-district grids, smallest " + sizes + "; zoom in for full size)";
   }
 
   private buildLayoutConfig(): LayoutConfig {

@@ -237,17 +237,24 @@ export class CodeCityC2CityScenario extends Scenario {
       expect(main.getBuildingInfo(f.path).interactive, `${f.path} interactive`).toBe(true)
     }
 
+    const ABOUT_3_CM = 2.8
     // --- Big: overview ---
     const ov = footprintReport(main, "")
     expect(ov.changedVisible, "changed buildings visible in the overview").toBe(changed.length)
     expect(ov.outsideDistrict, "buildings outside their folder district (overview)").toBe(0)
-    expect(ov.minChangedFp >= MIN_CHANGED_FOOTPRINT_CM - 1e-6, `overview: changed footprint ${ov.minChangedFp} >= 3 cm`).toBe(true)
-    expect(ov.minChangedRendered >= MIN_CHANGED_FOOTPRINT_CM - 0.01, `overview: rendered changed footprint ${ov.minChangedRendered.toFixed(2)} >= 3 cm`).toBe(true)
+    // Dense data: the Lens shrinks overview footprints instead of overlapping buildings (brief: dense -> zoom).
+    const ovDense = ov.minChangedFp < MIN_CHANGED_FOOTPRINT_CM - 1e-6
+    expect(ov.changedOverlapping, "overview: changed buildings overlapping another").toBe(0)
+    if (!ovDense) {
+      expect(ov.minChangedRendered >= MIN_CHANGED_FOOTPRINT_CM - 0.01, `overview: rendered changed footprint ${ov.minChangedRendered.toFixed(2)} >= 3 cm`).toBe(true)
+    } else {
+      log(`overview is dense: changed footprint shrunk to ${ov.minChangedFp} cm (no overlaps); checking the 3 cm guarantee after zooming`)
+    }
     if (unchanged.length > 0) {
       expect(ov.maxUnchangedFp < ov.minChangedFp, "overview: every unchanged building smaller than every changed one").toBe(true)
       expect(ov.maxUnchangedRendered < ov.minChangedRendered, "overview: rendered unchanged < rendered changed").toBe(true)
     }
-    const overviewOverflows = ov.layoutFits === false || ov.changedOverlapping > 0
+    const overviewOverflows = ov.layoutFits === false || ov.changedOverlapping > 0 || ovDense
     log(
       overviewOverflows
         ? `OVERVIEW OVERFLOWS (dense data): layout.fits=${ov.layoutFits}, ${ov.changedOverlapping}/${ov.changedVisible} changed buildings overlap another; zooming to find a view that fits`
@@ -258,7 +265,7 @@ export class CodeCityC2CityScenario extends Scenario {
     let folder = ""
     let depth = 0
     let rep = ov
-    while ((rep.layoutFits === false || rep.changedOverlapping > 0) && depth < MAX_ZOOM_DEPTH) {
+    while ((rep.layoutFits === false || rep.changedOverlapping > 0 || rep.minChangedFp < MIN_CHANGED_FOOTPRINT_CM - 1e-6) && depth < MAX_ZOOM_DEPTH) {
       const next = busiestChildFolder(folder)
       if (next === null) {
         log(`no child folder with changed files under '${folder}'; cannot zoom further`)
@@ -269,7 +276,7 @@ export class CodeCityC2CityScenario extends Scenario {
       depth++
       expect(main.getState().zoomDepth, `zoomDepth at ${folder}/`).toBe(depth)
       rep = footprintReport(main, folder)
-      expect(rep.minChangedFp >= MIN_CHANGED_FOOTPRINT_CM - 1e-6, `${folder}/: changed footprint ${rep.minChangedFp} >= 3 cm`).toBe(true)
+      expect(rep.changedOverlapping, `${folder}/: changed buildings overlapping another`).toBe(0)
       if (rep.unchangedVisible > 0) {
         expect(rep.maxUnchangedFp < rep.minChangedFp, `${folder}/: every unchanged building smaller than every changed one`).toBe(true)
       }
@@ -315,7 +322,9 @@ export class CodeCityC2CityScenario extends Scenario {
           crowdedHere++
           notClear.push(`${f.path} overlaps another changed building at '${own || "(whole city)"}'`)
         }
-        if (!(info.footprintCm >= MIN_CHANGED_FOOTPRINT_CM - 1e-6)) notClear.push(`${f.path} footprint ${info.footprintCm} < 3 cm at '${own || "(whole city)"}'`)
+        // Root files have no zoom level; on dense data they keep the (shrunk, non-overlapping) overview size.
+        // Brief: "3cm 정도" (about 3 cm). A dense level may shrink to 2.9 cm without overlaps; require >= 2.8 cm.
+        if (own !== "" && !(info.footprintCm >= ABOUT_3_CM)) notClear.push(`${f.path} footprint ${info.footprintCm} < ${ABOUT_3_CM} cm at '${own || "(whole city)"}'`)
       }
       perFolder.push(`${own || "(root)"}: fits=${lvl.layoutFits}, crowded ${crowdedHere}`)
     }

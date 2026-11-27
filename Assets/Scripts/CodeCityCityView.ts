@@ -300,6 +300,16 @@ export class CodeCityCityView extends BaseScriptComponent {
     if (!parts) return null;
     const slot = parts.slot;
     const visible = this.cityShown && parts.root.enabled;
+    // Mid-relayout the slot is still the previous level's; report the footprint of the current level.
+    let footprintCm = slot.footprintCm;
+    if (this.tweening) {
+      for (const e of this.tweenEntries) {
+        if (e.parts === parts) {
+          footprintCm = e.to.footprintCm;
+          break;
+        }
+      }
+    }
     return {
       changed: slot.changed,
       interactive: slot.changed && visible && parts.interactable != null && parts.interactable.enabled && this.interactive,
@@ -307,7 +317,7 @@ export class CodeCityCityView extends BaseScriptComponent {
       visible,
       brightness: this.brightnessFor(slot),
       heightCm: slot.heightCm,
-      footprintCm: slot.footprintCm,
+      footprintCm,
     };
   }
 

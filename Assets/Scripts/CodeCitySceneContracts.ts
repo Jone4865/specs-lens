@@ -296,9 +296,13 @@ export interface LayoutResult {
   buildings: BuildingSlot[];
   /** Tallest building in this layout. */
   maxHeightCm: number;
+  /** Footprints actually used at this level (smallest per kind; dense levels shrink below the nominal sizes). */
   changedFootprintCm: number;
   unchangedFootprintCm: number;
-  /** False when even the smallest footprints overflowed at the max plate side (positions are clamped anyway). */
+  /**
+   * False when even the dense floors (changed 1.6 / unchanged 0.6 cm) overflowed at the max plate side and
+   * overflowing districts were packed into fitted grids. Buildings never overlap either way.
+   */
   fits: boolean;
 }
 
