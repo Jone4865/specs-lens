@@ -1,0 +1,56 @@
+- !<AssetImportMetadata/636ea12e-df84-4cf7-acb2-ab22dc39ef30>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> 2303fcc8-793e-49ca-80d4-8174816cd9ce
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> 2303fcc8-793e-49ca-80d4-8174816cd9ce
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> 534bbcdf-4acf-435a-bc72-a963aa800bc4
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/534bbcdf-4acf-435a-bc72-a963aa800bc4>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: 1e0477e4-2e99-4f3e-815b-a9f013daa7a9
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    citySide: false
+    followSmoothing: false
+    ghostColor: false
+    laptopGapCm: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - citySide: left
+      laptopGapCm: !<float> 4.000000
+      followSmoothing: 0.250000
+      ghostColor: !<Vec4> {x: 0.600000, y: 0.900000, z: 1.000000, w: 0.350000}
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input string citySide = "left" {"hint":"Which side of the laptop the city sits on", "widget":"combobox", "values":[{"label":"left", "value":"left"}, {"label":"right", "value":"right"}]}'
+    - '// @input float laptopGapCm = 4 {"hint":"Min gap between plate and laptop (cm)", "widget":"slider", "min":2, "max":10, "step":0.5}'
+    - '// @input float followSmoothing = 0.25 {"hint":"Ghost follow smoothing (0 = instant)", "widget":"slider", "min":0, "max":1, "step":0.05}'
+    - '// @input vec4 ghostColor = {0.6,0.9,1,0.35} {"hint":"Placement ghost colour", "widget":"color"}'

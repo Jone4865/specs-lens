@@ -5,6 +5,8 @@
     - !<own> 00000000-0000-0065-0000-000000000064
     - !<own> 0005641c-028d-459a-0000-000000014b4d
     - !<own> f5d74682-203a-4970-81ea-9fa7b88c96bb
+    - !<own> 2d63f853-1dfc-4760-852d-6ea04a01cfae
+    - !<own> a7db13d6-d7bc-4ccb-943e-cbad98f92df1
   layers: !<Layers/267ee9a7-aff2-4f9d-9a49-f71214747d03>
     userLayers:
       - id: 1
@@ -448,6 +450,22 @@
     []
   Components:
     []
+- !<ScriptComponent/1b3b78b7-b9ee-4ced-aa84-06f4469c49ee>
+  PrefabRemaps:
+    []
+  Name: AgentInspectScript
+  Enabled: true
+  ScriptAsset: !<reference> 0b25079c-f5bf-4c6d-96c4-f43b89dfa213
+  ScriptInputsDefault:
+    {}
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      {}
+  ScriptTypes:
+    "":
+      {}
 - !<RenderMeshVisual/1f969daa-5809-4500-b314-98d91ccba131>
   PrefabRemaps:
     []
@@ -528,6 +546,26 @@
     []
   Components:
     []
+- !<ScriptComponent/25a43d01-26e8-4c54-afa7-56344d1f454c>
+  PrefabRemaps:
+    []
+  Name: CodeCityInfoCardUI
+  Enabled: true
+  ScriptAsset: !<reference> 578aa71b-753a-4438-82e2-7f738cdbbc3b
+  ScriptInputsDefault:
+    hintText: true
+    badgeText: true
+    font: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      hintText: 한 번 더 집으면 확인
+      badgeText: 확인함
+      font: !<reference.Font> 00000000-0000-0000-0000-000000000000
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/264571d0-f879-411b-8deb-ff6d9921317f>
   PrefabRemaps:
     []
@@ -630,6 +668,21 @@
     ring-3_end_end_end: !<reference> b93dfa60-41bd-4999-ac0f-4b2f1df2bdaf
     thumb-3_end_end_end_end: !<reference> 08e3cc22-f2e1-49fb-9ddc-145fe6547ce3
     pinky-3_end_end: !<reference> d08269e3-acd4-4156-b5b9-477ca259611d
+- !<SceneObject/2d63f853-1dfc-4760-852d-6ea04a01cfae>
+  PrefabRemaps:
+    []
+  Name: AiPreviewAgent Handler
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> 1b3b78b7-b9ee-4ced-aa84-06f4469c49ee
 - !<SceneObject/2dae2a27-8ce6-466a-8bff-622195c1b3a8>
   PrefabRemaps:
     []
@@ -774,6 +827,21 @@
     HasSegmentScaleCompensation: false
   Children:
     - !<own> 988c408a-99dc-47e6-b7c4-efbf4bf8dc3c
+  Components:
+    []
+- !<SceneObject/3e033c0b-4342-4265-bc6e-673ba24ca0f8>
+  PrefabRemaps:
+    []
+  Name: InfoCard
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
   Components:
     []
 - !<SceneObject/4051028a-c608-4a97-b3d5-1a3912a7c007>
@@ -950,6 +1018,21 @@
   ScriptTypes:
     "":
       {}
+- !<SceneObject/60e8b338-ba3a-4a1a-bcad-f4a3e52e8418>
+  PrefabRemaps:
+    []
+  Name: RemainingCounter
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    []
 - !<ScriptComponent/62967490-d66e-4479-8829-e5c9da5b5b57>
   PrefabRemaps:
     []
@@ -1011,6 +1094,28 @@
     - !<own> 80574bd1-697b-4bb5-b9ce-13b340146d82
   Components:
     - !<own> ccf4d3bc-d3c2-4580-b9c5-62f164ef7eef
+- !<ScriptComponent/67956f28-e70e-42a5-9da8-e0edcd37efc1>
+  PrefabRemaps:
+    []
+  Name: CodeCityPlacementController
+  Enabled: true
+  ScriptAsset: !<reference> 2303fcc8-793e-49ca-80d4-8174816cd9ce
+  ScriptInputsDefault:
+    citySide: true
+    laptopGapCm: true
+    followSmoothing: true
+    ghostColor: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      citySide: left
+      laptopGapCm: !<float> 4.000000
+      followSmoothing: 0.250000
+      ghostColor: !<Vec4> {x: 0.600000, y: 0.900000, z: 1.000000, w: 0.350000}
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/6a7a67db-5675-49bb-8f31-ba0588e3cffc>
   PrefabRemaps:
     []
@@ -1176,6 +1281,28 @@
     []
   Components:
     - !<own> c8e031d3-a8a1-468a-a419-427f8556de4c
+- !<ScriptComponent/7921eb61-770a-4a03-8754-a5d8c56ad9cf>
+  PrefabRemaps:
+    []
+  Name: CodeCityPlateHudUI
+  Enabled: true
+  ScriptAsset: !<reference> c702ba6a-e719-4b76-b19d-d8cec742dde8
+  ScriptInputsDefault:
+    counterLabel: true
+    doneLabel: true
+    overviewLabel: true
+    font: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      counterLabel: 남은 공사
+      doneLabel: 리뷰 완료
+      overviewLabel: 전체
+      font: !<reference.Font> 00000000-0000-0000-0000-000000000000
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/7aa85bd8-d423-42cd-b190-473711e94929>
   PrefabRemaps:
     []
@@ -1270,6 +1397,21 @@
     []
   Components:
     - !<own> 335c5f8b-2917-49e8-8af5-220696e9bc09
+- !<SceneObject/8172d7d0-f53c-4630-96bf-fdba335687fc>
+  PrefabRemaps:
+    []
+  Name: City
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> 845bbbea-7f49-4d00-8a88-5a0f0031c19a
 - !<SceneObject/82a4b4e8-283b-441c-8b94-9fdc50c958f2>
   PrefabRemaps:
     []
@@ -1315,6 +1457,34 @@
     - !<own> 08e3cc22-f2e1-49fb-9ddc-145fe6547ce3
   Components:
     []
+- !<ScriptComponent/845bbbea-7f49-4d00-8a88-5a0f0031c19a>
+  PrefabRemaps:
+    []
+  Name: CodeCityCityView
+  Enabled: true
+  ScriptAsset: !<reference> c220f726-22e7-4acd-9f67-ef3f6714fffd
+  ScriptInputsDefault:
+    changedColor: true
+    unchangedColor: true
+    markerColor: true
+    markerMinBrightness: true
+    plateColor: true
+    riseDurationSec: true
+    rejectPinchThroughUnchanged: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      changedColor: !<Vec4> {x: 0.950000, y: 0.970000, z: 1.000000, w: 1.000000}
+      unchangedColor: !<Vec4> {x: 0.550000, y: 0.750000, z: 0.850000, w: 0.350000}
+      markerColor: !<Vec3> {x: 1.000000, y: 0.550000, z: 0.100000}
+      markerMinBrightness: 0.450000
+      plateColor: !<Vec4> {x: 0.750000, y: 0.900000, z: 1.000000, w: 0.180000}
+      riseDurationSec: 1.200000
+      rejectPinchThroughUnchanged: true
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/859e1ef3-3021-4825-8626-f1dc323b9252>
   PrefabRemaps:
     []
@@ -1364,6 +1534,22 @@
     - !<own> 1fc7fa3e-6910-4741-b8a7-1b6660a39a9d
   Components:
     - !<own> 28e05826-1521-46fa-a54c-80f2957ec80c
+- !<SceneObject/8ac9f63f-2b3d-43df-93e9-90b1eb290eb1>
+  PrefabRemaps:
+    []
+  Name: CityAnchor
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    - !<own> 8172d7d0-f53c-4630-96bf-fdba335687fc
+    - !<own> 8f8e7c2f-0279-4cce-9b05-42f01040515b
+  Components:
+    - !<own> 67956f28-e70e-42a5-9da8-e0edcd37efc1
 - !<SceneObject/8b877074-7eee-4be1-b669-714f8d5a1da3>
   PrefabRemaps:
     []
@@ -1417,6 +1603,25 @@
     - !<own> b859e31c-4c76-46bd-bd6a-042228e52728
   Components:
     []
+- !<SceneObject/8f8e7c2f-0279-4cce-9b05-42f01040515b>
+  PrefabRemaps:
+    []
+  Name: CityUI
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    - !<own> 3e033c0b-4342-4265-bc6e-673ba24ca0f8
+    - !<own> 60e8b338-ba3a-4a1a-bcad-f4a3e52e8418
+    - !<own> cb3468d7-3e36-47e1-b85c-638e8ae655c9
+    - !<own> cc31cecd-4e82-4338-8c92-6aa536a1be27
+  Components:
+    - !<own> 25a43d01-26e8-4c54-afa7-56344d1f454c
+    - !<own> 7921eb61-770a-4a03-8754-a5d8c56ad9cf
 - !<SceneObject/8fe2a532-9bf3-4cde-b598-04ce5470718d>
   PrefabRemaps:
     []
@@ -1448,6 +1653,21 @@
     - !<own> e9454e66-5d09-4a8a-bcd7-dea762326a48
   Components:
     []
+- !<SceneObject/9693ffad-8bc9-4ee8-96d1-c211ae3b1762>
+  PrefabRemaps:
+    []
+  Name: DeskRoot
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    - !<own> 8ac9f63f-2b3d-43df-93e9-90b1eb290eb1
+  Components:
+    - !<own> e67ccdef-0d26-4d7c-8967-51415fcbcfe1
 - !<SceneObject/988c408a-99dc-47e6-b7c4-efbf4bf8dc3c>
   PrefabRemaps:
     []
@@ -1478,6 +1698,25 @@
     - !<own> 0cffb60e-73f6-43c5-bb4f-286d39e0f1f6
   Components:
     []
+- !<ScriptComponent/9c9e2ce3-bdfa-4f24-a638-fc059656260f>
+  PrefabRemaps:
+    []
+  Name: CodeCityAudio
+  Enabled: true
+  ScriptAsset: !<reference> 0c254077-4c4c-436e-89cf-09b75281fa57
+  ScriptInputsDefault:
+    sfxVolume: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      selectTick: !<reference.AudioTrackAsset> 7095c689-c0cb-4f55-af04-5bb3fa00a8d5
+      checkConfirm: !<reference.AudioTrackAsset> ab4cd450-79a8-48f3-9a16-1a19ba15a2d9
+      cityRise: !<reference.AudioTrackAsset> def3bcec-52ad-40f1-9d3a-efbb08d9fd37
+      sfxVolume: 0.700000
+  ScriptTypes:
+    "":
+      {}
 - !<ScriptComponent/9ca8bf6a-28e9-4f4c-ac5d-5d4f9a41debd>
   PrefabRemaps:
     []
@@ -1618,6 +1857,22 @@
     - !<own> 77a79970-63f4-4c7c-984a-539d2ef0c92a
   Components:
     []
+- !<SceneObject/a7db13d6-d7bc-4ccb-943e-cbad98f92df1>
+  PrefabRemaps:
+    []
+  Name: CodeCity
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    - !<own> f76babdf-c77d-4b89-8649-1d1040fcd0e5
+    - !<own> 9693ffad-8bc9-4ee8-96d1-c211ae3b1762
+  Components:
+    - !<own> f4e986e5-936b-4030-a7bb-e289c5f45ca2
 - !<SceneObject/a8039e90-20cf-45e3-9ea8-61f0eaf5d6d0>
   PrefabRemaps:
     []
@@ -1884,6 +2139,36 @@
     HasSegmentScaleCompensation: false
   Children:
     - !<own> 0a0e1d78-8246-4f5b-ab1a-fdc51837956d
+  Components:
+    []
+- !<SceneObject/cb3468d7-3e36-47e1-b85c-638e8ae655c9>
+  PrefabRemaps:
+    []
+  Name: OverviewButton
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    []
+- !<SceneObject/cc31cecd-4e82-4338-8c92-6aa536a1be27>
+  PrefabRemaps:
+    []
+  Name: FolderLabel
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
   Components:
     []
 - !<Skin/ccf4d3bc-d3c2-4580-b9c5-62f164ef7eef>
@@ -2201,6 +2486,30 @@
     InvertRotation: false
   SurfaceOptions: !<SurfaceOptions>
     EnhanceWithNativeAR: false
+- !<ScriptComponent/e67ccdef-0d26-4d7c-8967-51415fcbcfe1>
+  PrefabRemaps:
+    []
+  Name: CodeCityStandIns
+  Enabled: true
+  ScriptAsset: !<reference> cd403837-ea9e-4146-bf6a-1344baf03651
+  ScriptInputsDefault:
+    deskTopBelowEyeCm: true
+    deskFrontDistanceCm: true
+    deskSizeCm: true
+    laptopInsetFromFrontCm: true
+    laptopScreenColor: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      deskTopBelowEyeCm: !<float> 45.000000
+      deskFrontDistanceCm: !<float> 30.000000
+      deskSizeCm: !<Vec2> {x: 140.000000, y: 70.000000}
+      laptopInsetFromFrontCm: !<float> 10.000000
+      laptopScreenColor: !<Vec4> {x: 0.820000, y: 0.840000, z: 0.860000, w: 1.000000}
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/e76a5053-8f30-4cda-9cd1-def2036e3255>
   PrefabRemaps:
     []
@@ -2285,6 +2594,42 @@
   Components:
     - !<own> d3e2fbc5-8795-4913-9af6-c8626f8e6d9c
     - !<own> 275aeb4d-77ac-4b1b-811e-907652542110
+- !<ScriptComponent/f4e986e5-936b-4030-a7bb-e289c5f45ca2>
+  PrefabRemaps:
+    []
+  Name: CodeCityMain
+  Enabled: true
+  ScriptAsset: !<reference> 114aaacb-1347-47c1-916f-2f70fe1c33c6
+  ScriptInputsDefault:
+    snapshotId: true
+    changedFootprintCm: true
+    minPlateSideCm: true
+    maxPlateSideCm: true
+    heightRangeCm: true
+    unchangedHeightScale: true
+    debugColliders: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      standIns: !<MappingBased.AssignableType_1> e67ccdef-0d26-4d7c-8967-51415fcbcfe1
+      placement: !<MappingBased.AssignableType_2> 67956f28-e70e-42a5-9da8-e0edcd37efc1
+      cityView: !<MappingBased.AssignableType_3> 845bbbea-7f49-4d00-8a88-5a0f0031c19a
+      audio: !<MappingBased.AssignableType_4> 9c9e2ce3-bdfa-4f24-a638-fc059656260f
+      infoCard: !<MappingBased.AssignableType_5> 25a43d01-26e8-4c54-afa7-56344d1f454c
+      plateHud: !<MappingBased.AssignableType_6> 7921eb61-770a-4a03-8754-a5d8c56ad9cf
+      opaqueMaterial: !<reference.Material> 47e83ff0-bfb4-4083-b97f-196a6a9c1bb9
+      translucentMaterial: !<reference.Material> 209888d1-7fd9-4fd5-ab01-7c95e37d4dd6
+      snapshotId: slab-or-skip
+      changedFootprintCm: 3.200000
+      minPlateSideCm: !<float> 20.000000
+      maxPlateSideCm: !<float> 35.000000
+      heightRangeCm: !<Vec2> {x: 1.000000, y: 12.000000}
+      unchangedHeightScale: 0.600000
+      debugColliders: false
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/f5d74682-203a-4970-81ea-9fa7b88c96bb>
   PrefabRemaps:
     - 0847d2bb-a13f-4c4a-a404-169f67308f6f: d4da8107-4c33-4f45-469e-e20df6a6ac7e
@@ -2364,6 +2709,21 @@
     - !<own> a7526b33-fca3-4f28-8e32-b0e9aa13c4b4
   Components:
     []
+- !<SceneObject/f76babdf-c77d-4b89-8649-1d1040fcd0e5>
+  PrefabRemaps:
+    []
+  Name: Audio
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> 9c9e2ce3-bdfa-4f24-a638-fc059656260f
 - !<SceneObject/fcc185fc-4e88-4e9e-9c71-40bd83b1b0ed>
   PrefabRemaps:
     []

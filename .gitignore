@@ -15,3 +15,7 @@ Cache/
 
 # CLAD build step payloads (local build scratch)
 .clad/
+# CLAD sound-generation scratch scripts
+tempAssetGen/
+# CLAD VirtualScene local state
+.virtual-scene.json

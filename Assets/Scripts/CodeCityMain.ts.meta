@@ -1,0 +1,89 @@
+- !<AssetImportMetadata/15672c76-4d6a-4899-a772-793fa72726b7>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> 114aaacb-1347-47c1-916f-2f70fe1c33c6
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> 114aaacb-1347-47c1-916f-2f70fe1c33c6
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> 23ef0b56-1c50-4f57-a62a-a37af440c453
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/23ef0b56-1c50-4f57-a62a-a37af440c453>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: cfd8ce6e-f130-45f9-9f09-45236a331e0d
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    audio: false
+    changedFootprintCm: false
+    cityView: false
+    debugColliders: false
+    heightRangeCm: false
+    infoCard: false
+    maxPlateSideCm: false
+    minPlateSideCm: false
+    opaqueMaterial: false
+    placement: false
+    plateHud: false
+    snapshotId: false
+    standIns: false
+    translucentMaterial: false
+    unchangedHeightScale: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - standIns: !<MappingBased.AssignableType_1> 00000000-0000-0000-0000-000000000000
+      placement: !<MappingBased.AssignableType_2> 00000000-0000-0000-0000-000000000000
+      cityView: !<MappingBased.AssignableType_3> 00000000-0000-0000-0000-000000000000
+      audio: !<MappingBased.AssignableType_4> 00000000-0000-0000-0000-000000000000
+      infoCard: !<MappingBased.AssignableType_5> 00000000-0000-0000-0000-000000000000
+      plateHud: !<MappingBased.AssignableType_6> 00000000-0000-0000-0000-000000000000
+      opaqueMaterial: !<reference.Material> 00000000-0000-0000-0000-000000000000
+      translucentMaterial: !<reference.Material> 00000000-0000-0000-0000-000000000000
+      snapshotId: slab-or-skip
+      changedFootprintCm: 3.200000
+      minPlateSideCm: !<float> 20.000000
+      maxPlateSideCm: !<float> 35.000000
+      heightRangeCm: !<Vec2> {x: 1.000000, y: 12.000000}
+      unchangedHeightScale: 0.600000
+      debugColliders: false
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input AssignableType_1 standIns {"hint":"CodeCityStandIns on CodeCity/DeskRoot"}'
+    - '// @input AssignableType_2 placement {"hint":"CodeCityPlacementController on CodeCity/DeskRoot/CityAnchor"}'
+    - '// @input AssignableType_3 cityView {"hint":"CodeCityCityView on CodeCity/DeskRoot/CityAnchor/City"}'
+    - '// @input AssignableType_4 audio {"hint":"CodeCityAudio on CodeCity/Audio (optional: silent when unwired)"}'
+    - '// @input AssignableType_5 infoCard {"hint":"CodeCityInfoCardUI on CodeCity/DeskRoot/CityAnchor/CityUI"}'
+    - '// @input AssignableType_6 plateHud {"hint":"CodeCityPlateHudUI on CodeCity/DeskRoot/CityAnchor/CityUI"}'
+    - '// @input Asset.Material opaqueMaterial {"hint":"Assets/Materials/CodeCityUnlitOpaque (Unlit, white)"}'
+    - '// @input Asset.Material translucentMaterial {"hint":"Assets/Materials/CodeCityUnlitTranslucent (Unlit, Normal blend, depth write off)"}'
+    - '// @input string snapshotId = "slab-or-skip" {"hint":"Bundled snapshot id (see CodeCitySnapshots.ts)"}'
+    - '// @input float changedFootprintCm = 3.2 {"hint":"Footprint of a changed building (cm, never below 3)", "widget":"slider", "min":3, "max":6, "step":0.1}'
+    - '// @input float minPlateSideCm = 20 {"hint":"Smallest plate side (cm)"}'
+    - '// @input float maxPlateSideCm = 35 {"hint":"Largest plate side (cm)"}'
+    - '// @input vec2 heightRangeCm = {1,12} {"hint":"Building height range min/max (cm)"}'
+    - '// @input float unchangedHeightScale = 0.6 {"hint":"Unchanged buildings are this fraction of the log height", "widget":"slider", "min":0.3, "max":1, "step":0.05}'
+    - '// @input bool debugColliders {"hint":"Wireframe every collider (takes effect on preview restart)"}'

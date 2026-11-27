@@ -1,0 +1,62 @@
+- !<AssetImportMetadata/7e9d1426-61ab-43bf-bcf5-fac9a42910d6>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> c220f726-22e7-4acd-9f67-ef3f6714fffd
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> c220f726-22e7-4acd-9f67-ef3f6714fffd
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> 68d5ce7f-bde6-4be9-8341-d71933e093d1
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/68d5ce7f-bde6-4be9-8341-d71933e093d1>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: b7c4ad11-492a-40c5-bb3f-7e97e210e7b6
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    changedColor: false
+    markerColor: false
+    plateColor: false
+    rejectPinchThroughUnchanged: false
+    riseDurationSec: false
+    unchangedColor: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - changedColor: !<Vec4> {x: 0.950000, y: 0.970000, z: 1.000000, w: 1.000000}
+      unchangedColor: !<Vec4> {x: 0.550000, y: 0.750000, z: 0.850000, w: 0.350000}
+      markerColor: !<Vec3> {x: 1.000000, y: 0.550000, z: 0.100000}
+      plateColor: !<Vec4> {x: 0.750000, y: 0.900000, z: 1.000000, w: 0.180000}
+      riseDurationSec: 1.200000
+      rejectPinchThroughUnchanged: true
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input vec4 changedColor = {0.95,0.97,1,1} {"hint":"Changed (modified) building colour", "widget":"color"}'
+    - '// @input vec4 unchangedColor = {0.55,0.75,0.85,0.35} {"hint":"Unchanged building colour (dim, translucent)", "widget":"color"}'
+    - '// @input vec3 markerColor = {1,0.55,0.1} {"hint":"Construction marker colour (hot end blends to amber-yellow)", "widget":"color"}'
+    - '// @input vec4 plateColor = {0.75,0.9,1,0.18} {"hint":"City plate colour (translucent)", "widget":"color"}'
+    - '// @input float riseDurationSec = 1.2 {"hint":"City rise duration (s)", "widget":"slider", "min":0.3, "max":3, "step":0.1}'
+    - '// @input bool rejectPinchThroughUnchanged = true {"hint":"Ignore district pinches whose ray passes through an unchanged building"}'

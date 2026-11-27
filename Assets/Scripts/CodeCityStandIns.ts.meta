@@ -1,0 +1,59 @@
+- !<AssetImportMetadata/23f47f7a-d675-442b-a73f-0961c67c5611>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> cd403837-ea9e-4146-bf6a-1344baf03651
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> cd403837-ea9e-4146-bf6a-1344baf03651
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> e2cfe4f1-9ab8-44fb-b834-5cbdd27c87a8
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/e2cfe4f1-9ab8-44fb-b834-5cbdd27c87a8>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: e6088ac1-79af-4385-ad12-060d379d02ef
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    deskFrontDistanceCm: false
+    deskSizeCm: false
+    deskTopBelowEyeCm: false
+    laptopInsetFromFrontCm: false
+    laptopScreenColor: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - deskTopBelowEyeCm: !<float> 45.000000
+      deskFrontDistanceCm: !<float> 30.000000
+      deskSizeCm: !<Vec2> {x: 140.000000, y: 70.000000}
+      laptopInsetFromFrontCm: !<float> 10.000000
+      laptopScreenColor: !<Vec4> {x: 0.820000, y: 0.840000, z: 0.860000, w: 1.000000}
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input float deskTopBelowEyeCm = 45 {"hint":"Desk top below eye height (cm)"}'
+    - '// @input float deskFrontDistanceCm = 30 {"hint":"Desk front edge distance from the user (cm)"}'
+    - '// @input vec2 deskSizeCm = {140,70} {"hint":"Desk width x depth (cm)"}'
+    - '// @input float laptopInsetFromFrontCm = 10 {"hint":"Laptop front edge set back from the desk front (cm)"}'
+    - '// @input vec4 laptopScreenColor = {0.82,0.84,0.86,1} {"hint":"Laptop screen colour — keep light (additive display)", "widget":"color"}'

@@ -1,0 +1,56 @@
+- !<AssetImportMetadata/81804962-a2ef-45dc-9f75-35e4b8b7f253>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> c702ba6a-e719-4b76-b19d-d8cec742dde8
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> c702ba6a-e719-4b76-b19d-d8cec742dde8
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> 4643c376-7c41-452f-a011-7d5cf7e2a842
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/4643c376-7c41-452f-a011-7d5cf7e2a842>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: 61341050-f697-4b5e-98e6-815df040ed57
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    counterLabel: false
+    doneLabel: false
+    font: false
+    overviewLabel: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - counterLabel: 남은 공사
+      doneLabel: 리뷰 완료
+      overviewLabel: 전체
+      font: !<reference.Font> 00000000-0000-0000-0000-000000000000
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - "// @input string counterLabel = \"남은 공사\" {\"hint\":\"Counter label shown before the remaining count, e.g. '남은 공사 3'.\"}"
+    - '// @input string doneLabel = "리뷰 완료" {"hint":"Counter text shown when nothing remains (with the verified icon)."}'
+    - '// @input string overviewLabel = "전체" {"hint":"Label under the overview (exit zoom) button icon."}'
+    - '// @input Asset.Font font {"hint":"Hangul-capable font for every Text in this module (e.g. Noto Sans KR). Unset = engine default font with its built-in Noto CJK fallback."}'

@@ -1,0 +1,53 @@
+- !<AssetImportMetadata/4b71910e-3530-474b-9bfa-7fd087754858>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> 578aa71b-753a-4438-82e2-7f738cdbbc3b
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> 578aa71b-753a-4438-82e2-7f738cdbbc3b
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> b7616fe1-b3f0-4ec5-856b-991a9b6e3cc0
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/b7616fe1-b3f0-4ec5-856b-991a9b6e3cc0>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: 674ca85d-3614-4ff4-b8b3-9fb086721bb1
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    badgeText: false
+    font: false
+    hintText: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - hintText: 한 번 더 집으면 확인
+      badgeText: 확인함
+      font: !<reference.Font> 00000000-0000-0000-0000-000000000000
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input string hintText = "한 번 더 집으면 확인" {"hint":"Footer hint shown while the file is not yet checked."}'
+    - '// @input string badgeText = "확인함" {"hint":"Footer badge label shown once the file is checked."}'
+    - '// @input Asset.Font font {"hint":"Hangul-capable font for every Text in this module (e.g. Noto Sans KR). Unset = engine default font with its built-in Noto CJK fallback."}'
