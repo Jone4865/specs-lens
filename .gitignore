@@ -12,3 +12,6 @@ ls-live-instance.json.tmp
 Cache/
 *.esproj.*.lock
 .DS_Store
+
+# CLAD build step payloads (local build scratch)
+.clad/
