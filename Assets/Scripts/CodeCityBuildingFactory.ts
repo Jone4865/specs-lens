@@ -39,7 +39,30 @@ const STRIPE_COUNT = 4;
 const BEACON_SIZE_CM = 0.9;
 const BEACON_LIFT_CM = 0.45;
 const MIN_DIM_CM = 0.01;
-const HIGHLIGHT_BRIGHTNESS_BOOST = 0.25;
+
+/**
+ * Construction-marker colour ramp (additive display: dark = transparent, so the low end stays light).
+ * Level 0 (least-changed text file) = MARKER_PALE_AMBER; level 1 (most-changed) = the palette's
+ * markerHighColor, a brighter, more saturated orange-amber. Every RGB channel of the high end is >= the
+ * low end (markerHighFrom enforces it), so each channel is non-decreasing along the ramp: the rendered
+ * colour can never get dimmer as churn grows, even after the material cache's 0.01 channel rounding,
+ * and the mean-RGB brightness is strictly increasing in churn.
+ */
+export const MARKER_PALE_AMBER = new vec3(0.76, 0.6, 0.38);
+/** Minimum per-channel lift of the high end over the pale end (keeps the ramp strictly increasing). */
+const MARKER_HIGH_LIFT = new vec3(0.24, 0.14, 0.02);
+/**
+ * Binary changed files (images, sounds: no line counts) use this neutral mid level instead of the
+ * minimum. They are EXCLUDED from the churn-ordering contract (their churn of 0 is "unknown", not "small").
+ */
+export const BINARY_MARKER_LEVEL = 0.5;
+/** Odd stripes / beacon blend toward this light warm band colour (hazard-tape look, still additive-safe). */
+const MARKER_BAND_LIGHT = new vec3(1, 0.94, 0.74);
+const ODD_STRIPE_BAND_MIX = 0.45;
+const BEACON_BAND_MIX = 0.25;
+/** Hover / selected: every marker part blends this far toward a warm white. */
+const HIGHLIGHT_WHITE = new vec3(1, 0.97, 0.88);
+const HIGHLIGHT_MIX = 0.45;
 
 export interface BuildingPalette {
   /** modified files */
@@ -50,10 +73,10 @@ export interface BuildingPalette {
   deletedColor: vec4;
   /** dim pale cyan, translucent */
   unchangedColor: vec4;
-  /** orange (1, 0.55, 0.1) */
-  markerColor: vec3;
-  /** amber-yellow (1, 0.82, 0.25) */
-  markerHotColor: vec3;
+  /** Least-changed marker colour (pale amber, MARKER_PALE_AMBER). */
+  markerLowColor: vec3;
+  /** Most-changed marker colour; every channel >= markerLowColor (build it with markerHighFrom). */
+  markerHighColor: vec3;
 }
 
 export interface BuildingParts {
@@ -131,14 +154,46 @@ function clamp01(v: number): number {
   return Math.min(1, Math.max(0, v));
 }
 
-/** vec3 rgb * k -> opaque vec4. */
-function rgbScaled(c: vec3, k: number): vec4 {
-  return new vec4(c.x * k, c.y * k, c.z * k, 1);
-}
-
 function lerpRgb(a: vec3, b: vec3, t: number): vec3 {
   const u = clamp01(t);
   return new vec3(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, a.z + (b.z - a.z) * u);
+}
+
+function rgba(c: vec3): vec4 {
+  return new vec4(clamp01(c.x), clamp01(c.y), clamp01(c.z), 1);
+}
+
+/** High end of the marker ramp from the Inspector hue: per channel max(hue, pale end + lift), capped at 1. */
+export function markerHighFrom(hue: vec3): vec3 {
+  const lo = MARKER_PALE_AMBER;
+  const l = MARKER_HIGH_LIFT;
+  return new vec3(
+    Math.max(clamp01(hue.x), Math.min(1, lo.x + l.x)),
+    Math.max(clamp01(hue.y), Math.min(1, lo.y + l.y)),
+    Math.max(clamp01(hue.z), Math.min(1, lo.z + l.z))
+  );
+}
+
+/** Ramp position of a building's marker: churnNorm for changed text files, BINARY_MARKER_LEVEL for binaries, 0 unchanged. */
+export function markerLevelFor(slot: BuildingSlot): number {
+  if (!slot.changed) {
+    return 0;
+  }
+  return slot.binary ? BINARY_MARKER_LEVEL : clamp01(slot.churnNorm);
+}
+
+/** Primary (even-stripe) marker colour at a ramp level. */
+export function markerRampColor(palette: BuildingPalette, level: number): vec3 {
+  return lerpRgb(palette.markerLowColor, palette.markerHighColor, level);
+}
+
+/** Rendered marker brightness = mean RGB of the primary stripe colour; 0 for unchanged buildings. */
+export function markerBrightnessFor(slot: BuildingSlot, palette: BuildingPalette): number {
+  if (!slot.changed) {
+    return 0;
+  }
+  const c = markerRampColor(palette, markerLevelFor(slot));
+  return (clamp01(c.x) + clamp01(c.y) + clamp01(c.z)) / 3;
 }
 
 export function bodyColorFor(slot: BuildingSlot, palette: BuildingPalette): vec4 {
@@ -162,12 +217,7 @@ export function isBodyTranslucent(slot: BuildingSlot): boolean {
 // Public API
 // ---------------------------------------------------------------------------
 
-export function createBuilding(
-  parent: SceneObject,
-  slot: BuildingSlot,
-  palette: BuildingPalette,
-  markerBrightness: number
-): BuildingParts {
+export function createBuilding(parent: SceneObject, slot: BuildingSlot, palette: BuildingPalette): BuildingParts {
   const d = dimsOf(slot);
   const root = makeGroup(parent, buildingName(slot.path), rootPosition(slot, d));
   const body = makeBox(
@@ -197,22 +247,15 @@ export function createBuilding(
 
     const marker = makeGroup(root, markerName(slot.path), markerPosition(d));
     const sSize = stripeSize(d);
+    const c = rgba(palette.markerLowColor);
     for (let i = 0; i < STRIPE_COUNT; i++) {
-      const color = i % 2 === 0 ? rgbScaled(palette.markerColor, 1) : rgbScaled(palette.markerHotColor, 1);
-      parts.stripes.push(makeBox(marker, NAMES.markerStripe, stripeCenter(d, i), sSize, color, false));
+      parts.stripes.push(makeBox(marker, NAMES.markerStripe, stripeCenter(d, i), sSize, c, false));
     }
-    parts.beacon = makeBox(
-      marker,
-      NAMES.markerBeacon,
-      beaconCenter(d),
-      beaconSize(),
-      rgbScaled(palette.markerColor, 1),
-      false
-    );
+    parts.beacon = makeBox(marker, NAMES.markerBeacon, beaconCenter(d), beaconSize(), c, false);
     parts.marker = marker;
   }
 
-  paintBuilding(parts, palette, markerBrightness, false);
+  paintBuilding(parts, palette, false);
   return parts;
 }
 
@@ -237,12 +280,7 @@ export function applyBuildingSlot(parts: BuildingParts, slot: BuildingSlot): voi
   parts.slot = slot;
 }
 
-export function paintBuilding(
-  parts: BuildingParts,
-  palette: BuildingPalette,
-  markerBrightness: number,
-  highlighted: boolean
-): void {
+export function paintBuilding(parts: BuildingParts, palette: BuildingPalette, highlighted: boolean): void {
   const slot = parts.slot;
   const bodyColor = highlighted && slot.changed ? new vec4(1, 1, 1, 1) : bodyColorFor(slot, palette);
   setBoxColor(parts.body, bodyColor, isBodyTranslucent(slot));
@@ -250,13 +288,15 @@ export function paintBuilding(
   if (!parts.marker) {
     return;
   }
-  const b = clamp01(markerBrightness + (highlighted ? HIGHLIGHT_BRIGHTNESS_BOOST : 0));
+  const hl = highlighted ? HIGHLIGHT_MIX : 0;
+  const primary = markerRampColor(palette, markerLevelFor(slot));
+  const even = rgba(lerpRgb(primary, HIGHLIGHT_WHITE, hl));
+  const odd = rgba(lerpRgb(lerpRgb(primary, MARKER_BAND_LIGHT, ODD_STRIPE_BAND_MIX), HIGHLIGHT_WHITE, hl));
   for (let i = 0; i < parts.stripes.length; i++) {
-    const base = i % 2 === 0 ? palette.markerColor : palette.markerHotColor;
-    setBoxColor(parts.stripes[i], rgbScaled(base, b), false);
+    setBoxColor(parts.stripes[i], i % 2 === 0 ? even : odd, false);
   }
   if (parts.beacon) {
-    const tint = lerpRgb(palette.markerColor, palette.markerHotColor, slot.churnNorm);
-    setBoxColor(parts.beacon, rgbScaled(tint, b), false);
+    const beacon = lerpRgb(lerpRgb(primary, MARKER_BAND_LIGHT, BEACON_BAND_MIX), HIGHLIGHT_WHITE, hl);
+    setBoxColor(parts.beacon, rgba(beacon), false);
   }
 }

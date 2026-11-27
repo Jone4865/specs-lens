@@ -204,6 +204,7 @@ export function computeCityLayout(
       churn: m.churn,
       churnNorm: m.churnNorm,
       lastCommit: m.changed ? f.lastCommit || "" : "",
+      binary: !!f.binary,
       sizeBytes: f.size,
       x: p ? p.x : 0,
       z: p ? p.z : 0,

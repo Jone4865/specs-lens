@@ -139,6 +139,29 @@ export class CodeCityPlacementController extends BaseScriptComponent {
     this.phase = "placing";
   }
 
+  /**
+   * Placing phase only: re-size the plate (zone, PlateGhost, PlateEdge, city volume) for a new data
+   * set, e.g. a live data swap before the drop. Returns false (and changes nothing) in any other phase.
+   */
+  resizePlate(plateSideCm: number): boolean {
+    if (this.phase !== "placing" || !this.desk || !(plateSideCm > 0)) return false;
+    if (Math.abs(plateSideCm - this.plateSideCm) < EPS) return true;
+    for (const old of [this.ghost, this.edge]) {
+      if (!old || isNull(old)) continue;
+      old.name = old.name + "~old";
+      old.enabled = false;
+      old.destroy();
+    }
+    this.ghost = null;
+    this.edge = null;
+    this.plateSideCm = plateSideCm;
+    this.volumeSideCm = plateSideCm;
+    this.zone = this.computeZone();
+    this.buildGhost();
+    this.buildEdge();
+    return true;
+  }
+
   /** True only on the placing -> placed transition. */
   drop(): boolean {
     if (this.phase !== "placing") return false;

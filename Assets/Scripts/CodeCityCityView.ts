@@ -6,7 +6,8 @@
  *   rise tween; the zoom relayout tween; hover highlight; checked / selected visuals; district pinch
  *   rejection through unchanged buildings. Emits onBuildingPinched(path) and onDistrictPinched(folder).
  * Expects: the @inputs below (colours, rise duration, rejection toggle). build() is
- *   called once by CodeCityMain from its OnStartEvent.
+ *   called once by CodeCityMain from its OnStartEvent; rebuild() replaces the whole city (placing
+ *   phase only: a live data swap before the plate is placed).
  * Must not: touch UI, audio, or state outside itself; destroy SceneObjects inside an Interactable
  *   callback (old districts are destroyed on a later UpdateEvent).
  * size reason: one cohesive view (build + two tweens + interaction + query surface); splitting would
@@ -30,8 +31,11 @@ import { makeGroup, makeBox, setBoxColor, addBoxCollider } from "./CodeCityGeome
 import {
   BuildingPalette,
   BuildingParts,
+  MARKER_PALE_AMBER,
   createBuilding,
   applyBuildingSlot,
+  markerBrightnessFor,
+  markerHighFrom,
   paintBuilding,
 } from "./CodeCityBuildingFactory";
 
@@ -87,14 +91,11 @@ function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
-/** Marker brightness for the least-changed file (in-code constant; exposure cap). */
-const MARKER_MIN_BRIGHTNESS = 0.45;
-
 @component
 export class CodeCityCityView extends BaseScriptComponent {
   @input @widget(new ColorWidget()) @hint("Changed (modified) building colour") changedColor: vec4 = new vec4(0.95, 0.97, 1, 1);
   @input @widget(new ColorWidget()) @hint("Unchanged building colour (dim, translucent)") unchangedColor: vec4 = new vec4(0.55, 0.75, 0.85, 0.35);
-  @input @widget(new ColorWidget()) @hint("Construction marker colour (hot end blends to amber-yellow)") markerColor: vec3 = new vec3(1, 0.55, 0.1);
+  @input @widget(new ColorWidget()) @hint("Most-changed construction marker colour (least-changed starts pale amber; never darker than that)") markerColor: vec3 = new vec3(1, 0.55, 0.1);
   @input @widget(new ColorWidget()) @hint("City plate colour (translucent)") plateColor: vec4 = new vec4(0.75, 0.9, 1, 0.18);
   @input @widget(new SliderWidget(0.3, 3, 0.1)) @hint("City rise duration (s)") riseDurationSec: number = 1.2;
   @input @hint("Ignore district pinches whose ray passes through an unchanged building") rejectPinchThroughUnchanged: boolean = true;
@@ -142,8 +143,8 @@ export class CodeCityCityView extends BaseScriptComponent {
       addedColor: new vec4(0.85, 1, 0.93, 1),
       deletedColor: new vec4(1, 0.75, 0.8, 0.45),
       unchangedColor: this.unchangedColor,
-      markerColor: this.markerColor,
-      markerHotColor: new vec3(1, 0.82, 0.25),
+      markerLowColor: MARKER_PALE_AMBER,
+      markerHighColor: markerHighFrom(this.markerColor ? this.markerColor : new vec3(1, 0.55, 0.1)),
     };
     this.createEvent("UpdateEvent").bind(() => this.onUpdate());
   }
@@ -166,7 +167,7 @@ export class CodeCityCityView extends BaseScriptComponent {
     this.buildingsGroup = buildingsGroup;
 
     for (const slot of layout.buildings) {
-      const parts = createBuilding(buildingsGroup, slot, this.palette, this.brightnessFor(slot));
+      const parts = createBuilding(buildingsGroup, slot, this.palette);
       parts.slot = slot;
       this.buildings.set(slot.path, parts);
       this.bindBuilding(parts);
@@ -177,6 +178,37 @@ export class CodeCityCityView extends BaseScriptComponent {
     this.currentLayout = layout;
     this.applyInteractive();
     this.setCityVisible(false);
+  }
+
+  /**
+   * Replaces the whole city with a new layout (fresh plate, districts, buildings; hidden, as after
+   * build()). Only for the placing phase: checked / hovered / selected state is reset. Never call it
+   * from inside an Interactable callback.
+   */
+  rebuild(layout: LayoutResult): void {
+    this.finishRise();
+    this.finishTween();
+    const doomed: (SceneObject | null)[] = [this.plate, this.districtsGroup, this.buildingsGroup];
+    for (const obj of this.pendingDestroy) doomed.push(obj);
+    this.pendingDestroy = [];
+    this.destroyCountdown = 0;
+    for (const obj of doomed) {
+      if (!obj || isNull(obj)) continue;
+      obj.name = obj.name + "~old";
+      obj.enabled = false;
+      obj.destroy();
+    }
+    this.plate = null;
+    this.districtsGroup = null;
+    this.buildingsGroup = null;
+    this.buildings = new Map();
+    this.districts = [];
+    this.checked = new Set();
+    this.hovered = new Set();
+    this.selectedPath = "";
+    this.currentLayout = null;
+    this.built = false;
+    this.build(layout);
   }
 
   setCityVisible(visible: boolean): void {
@@ -334,7 +366,7 @@ export class CodeCityCityView extends BaseScriptComponent {
   // -------------------------------------------------------------------------
 
   private brightnessFor(slot: BuildingSlot): number {
-    return slot.changed ? lerp(MARKER_MIN_BRIGHTNESS, 1, clamp01(slot.churnNorm)) : 0;
+    return markerBrightnessFor(slot, this.palette);
   }
 
   private bindBuilding(parts: BuildingParts): void {
@@ -429,7 +461,7 @@ export class CodeCityCityView extends BaseScriptComponent {
     const parts = this.buildings.get(path);
     if (!parts) return;
     const highlighted = this.hovered.has(path) || this.selectedPath === path;
-    paintBuilding(parts, this.palette, this.brightnessFor(parts.slot), highlighted);
+    paintBuilding(parts, this.palette, highlighted);
   }
 
   private applyMarkerState(parts: BuildingParts): void {
@@ -564,7 +596,9 @@ export class CodeCityCityView extends BaseScriptComponent {
       if (this.destroyCountdown === 0) {
         const doomed = this.pendingDestroy;
         this.pendingDestroy = [];
-        for (const obj of doomed) obj.destroy();
+        for (const obj of doomed) {
+          if (obj && !isNull(obj)) obj.destroy();
+        }
       }
     }
     if (this.rising) {

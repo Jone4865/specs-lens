@@ -56,7 +56,7 @@
   InputLines:
     - '// @input vec4 changedColor = {0.95,0.97,1,1} {"hint":"Changed (modified) building colour", "widget":"color"}'
     - '// @input vec4 unchangedColor = {0.55,0.75,0.85,0.35} {"hint":"Unchanged building colour (dim, translucent)", "widget":"color"}'
-    - '// @input vec3 markerColor = {1,0.55,0.1} {"hint":"Construction marker colour (hot end blends to amber-yellow)", "widget":"color"}'
+    - '// @input vec3 markerColor = {1,0.55,0.1} {"hint":"Most-changed construction marker colour (least-changed starts pale amber; never darker than that)", "widget":"color"}'
     - '// @input vec4 plateColor = {0.75,0.9,1,0.18} {"hint":"City plate colour (translucent)", "widget":"color"}'
     - '// @input float riseDurationSec = 1.2 {"hint":"City rise duration (s)", "widget":"slider", "min":0.3, "max":3, "step":0.1}'
     - '// @input bool rejectPinchThroughUnchanged = true {"hint":"Ignore district pinches whose ray passes through an unchanged building"}'

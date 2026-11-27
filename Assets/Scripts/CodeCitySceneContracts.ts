@@ -14,6 +14,8 @@
  *
  * Expects no @inputs (plain module).
  * Must not: touch the scene, import any ScriptComponent, hold mutable state.
+ * size reason: the single shared type surface (documented interfaces only, no logic); splitting it
+ *   would make every module import from several contract files.
  */
 import { FileStatus } from "./CodeCity/Data/RepoSnapshot";
 
@@ -250,6 +252,8 @@ export interface BuildingSlot {
   churnNorm: number;
   /** One-line last commit message ('' for unchanged). */
   lastCommit: string;
+  /** Binary file (image, sound...): no line counts, so its marker uses a neutral mid intensity. */
+  binary: boolean;
   sizeBytes: number;
   /** Footprint center (x, z). The building stands on LEVELS.groundY. */
   x: number;
@@ -347,7 +351,11 @@ export interface BuildingVisualInfo {
   markerVisible: boolean;
   /** Building root enabled (inside the current zoomed folder) and city shown. */
   visible: boolean;
-  /** Marker intensity lerp(markerMinBrightness, 1, churnNorm); 0 for unchanged. */
+  /**
+   * Rendered marker luminance = mean RGB of the primary (first) Stripe colour, 0..1; 0 for unchanged.
+   * Text files: strictly increasing with churn (additions + deletions). Binary files: a fixed neutral
+   * mid intensity, outside the churn ordering contract (they have no line counts).
+   */
   brightness: number;
   heightCm: number;
   footprintCm: number;
@@ -356,6 +364,14 @@ export interface BuildingVisualInfo {
 export interface BuildingInfo extends BuildingVisualInfo {
   checked: boolean;
 }
+
+/** Where the city's data came from: the bundled snapshot or a live GitHub fetch swapped in before placement. */
+export type DataSource = "snapshot" | "live";
+/**
+ * Live GitHub fetch outcome. off = toggle off; pending = in flight; ok = fetched and swapped in;
+ * late = fetched after the plate was placed (bundled data kept); failed = any error (bundled data kept).
+ */
+export type LiveFetchStatus = "off" | "pending" | "ok" | "late" | "failed";
 
 export interface CityStateSnapshot {
   phase: CityPhase;
@@ -370,6 +386,8 @@ export interface CityStateSnapshot {
   plateSideCm: number;
   citySide: string;
   laptopScreenClear: boolean;
+  dataSource: DataSource;
+  liveFetchStatus: LiveFetchStatus;
 }
 
 // ---------------------------------------------------------------------------

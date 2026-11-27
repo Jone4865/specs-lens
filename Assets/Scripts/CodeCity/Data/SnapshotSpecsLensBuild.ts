@@ -7,6 +7,17 @@ export const SNAPSHOT_SPECS_LENS_BUILD: RepoSnapshot = {
   "base": "2a755fb",
   "head": "89aea87",
   "title": "CLAD build of the Code City lens",
+  "exclude": [
+    "Plugins/",
+    "Packages/",
+    "Workspaces/",
+    "PluginsUserPreferences/",
+    "Support/",
+    "Cache/"
+  ],
+  "excludeSuffix": [
+    ".meta"
+  ],
   "files": [
     {
       "path": ".agents/skills/plan-lens/references/ar-design-rules.md",
@@ -102,7 +113,8 @@ export const SNAPSHOT_SPECS_LENS_BUILD: RepoSnapshot = {
       "status": "added",
       "additions": 0,
       "deletions": 0,
-      "lastCommit": "Build Code City lens with CLAD: desk stand-ins, placement, city, card, check, zoom"
+      "lastCommit": "Build Code City lens with CLAD: desk stand-ins, placement, city, card, check, zoom",
+      "binary": true
     },
     {
       "path": "Assets/GeneratedSFX/CityRise.wav",
@@ -110,7 +122,8 @@ export const SNAPSHOT_SPECS_LENS_BUILD: RepoSnapshot = {
       "status": "added",
       "additions": 0,
       "deletions": 0,
-      "lastCommit": "Build Code City lens with CLAD: desk stand-ins, placement, city, card, check, zoom"
+      "lastCommit": "Build Code City lens with CLAD: desk stand-ins, placement, city, card, check, zoom",
+      "binary": true
     },
     {
       "path": "Assets/GeneratedSFX/SelectTick.wav",
@@ -118,7 +131,8 @@ export const SNAPSHOT_SPECS_LENS_BUILD: RepoSnapshot = {
       "status": "added",
       "additions": 0,
       "deletions": 0,
-      "lastCommit": "Build Code City lens with CLAD: desk stand-ins, placement, city, card, check, zoom"
+      "lastCommit": "Build Code City lens with CLAD: desk stand-ins, placement, city, card, check, zoom",
+      "binary": true
     },
     {
       "path": "Assets/Icons/check_circle.png",
@@ -126,7 +140,8 @@ export const SNAPSHOT_SPECS_LENS_BUILD: RepoSnapshot = {
       "status": "added",
       "additions": 0,
       "deletions": 0,
-      "lastCommit": "Build Code City lens with CLAD: desk stand-ins, placement, city, card, check, zoom"
+      "lastCommit": "Build Code City lens with CLAD: desk stand-ins, placement, city, card, check, zoom",
+      "binary": true
     },
     {
       "path": "Assets/Icons/folder_open.png",
@@ -134,7 +149,8 @@ export const SNAPSHOT_SPECS_LENS_BUILD: RepoSnapshot = {
       "status": "added",
       "additions": 0,
       "deletions": 0,
-      "lastCommit": "Build Code City lens with CLAD: desk stand-ins, placement, city, card, check, zoom"
+      "lastCommit": "Build Code City lens with CLAD: desk stand-ins, placement, city, card, check, zoom",
+      "binary": true
     },
     {
       "path": "Assets/Icons/fullscreen_exit.png",
@@ -142,7 +158,8 @@ export const SNAPSHOT_SPECS_LENS_BUILD: RepoSnapshot = {
       "status": "added",
       "additions": 0,
       "deletions": 0,
-      "lastCommit": "Build Code City lens with CLAD: desk stand-ins, placement, city, card, check, zoom"
+      "lastCommit": "Build Code City lens with CLAD: desk stand-ins, placement, city, card, check, zoom",
+      "binary": true
     },
     {
       "path": "Assets/Icons/pending.png",
@@ -150,7 +167,8 @@ export const SNAPSHOT_SPECS_LENS_BUILD: RepoSnapshot = {
       "status": "added",
       "additions": 0,
       "deletions": 0,
-      "lastCommit": "Build Code City lens with CLAD: desk stand-ins, placement, city, card, check, zoom"
+      "lastCommit": "Build Code City lens with CLAD: desk stand-ins, placement, city, card, check, zoom",
+      "binary": true
     },
     {
       "path": "Assets/Icons/verified.png",
@@ -158,7 +176,8 @@ export const SNAPSHOT_SPECS_LENS_BUILD: RepoSnapshot = {
       "status": "added",
       "additions": 0,
       "deletions": 0,
-      "lastCommit": "Build Code City lens with CLAD: desk stand-ins, placement, city, card, check, zoom"
+      "lastCommit": "Build Code City lens with CLAD: desk stand-ins, placement, city, card, check, zoom",
+      "binary": true
     },
     {
       "path": "Assets/LeafTests/CodeCityAimedInteractor.ts",
@@ -454,7 +473,8 @@ export const SNAPSHOT_SPECS_LENS_BUILD: RepoSnapshot = {
       "status": "added",
       "additions": 0,
       "deletions": 0,
-      "lastCommit": "Fix district pinch and legibility, add LEAF tests for all done criteria"
+      "lastCommit": "Fix district pinch and legibility, add LEAF tests for all done criteria",
+      "binary": true
     },
     {
       "path": "devpost/captures/02-city.jpg",
@@ -462,7 +482,8 @@ export const SNAPSHOT_SPECS_LENS_BUILD: RepoSnapshot = {
       "status": "added",
       "additions": 0,
       "deletions": 0,
-      "lastCommit": "Fix district pinch and legibility, add LEAF tests for all done criteria"
+      "lastCommit": "Fix district pinch and legibility, add LEAF tests for all done criteria",
+      "binary": true
     },
     {
       "path": "devpost/captures/03-card.jpg",
@@ -470,7 +491,8 @@ export const SNAPSHOT_SPECS_LENS_BUILD: RepoSnapshot = {
       "status": "added",
       "additions": 0,
       "deletions": 0,
-      "lastCommit": "Fix district pinch and legibility, add LEAF tests for all done criteria"
+      "lastCommit": "Fix district pinch and legibility, add LEAF tests for all done criteria",
+      "binary": true
     },
     {
       "path": "devpost/captures/04-checked.jpg",
@@ -478,7 +500,8 @@ export const SNAPSHOT_SPECS_LENS_BUILD: RepoSnapshot = {
       "status": "added",
       "additions": 0,
       "deletions": 0,
-      "lastCommit": "Fix district pinch and legibility, add LEAF tests for all done criteria"
+      "lastCommit": "Fix district pinch and legibility, add LEAF tests for all done criteria",
+      "binary": true
     },
     {
       "path": "devpost/captures/05-zoom-docs.jpg",
@@ -486,7 +509,8 @@ export const SNAPSHOT_SPECS_LENS_BUILD: RepoSnapshot = {
       "status": "added",
       "additions": 0,
       "deletions": 0,
-      "lastCommit": "Build Code City lens with CLAD: desk stand-ins, placement, city, card, check, zoom"
+      "lastCommit": "Build Code City lens with CLAD: desk stand-ins, placement, city, card, check, zoom",
+      "binary": true
     },
     {
       "path": "devpost/design-brief.md",

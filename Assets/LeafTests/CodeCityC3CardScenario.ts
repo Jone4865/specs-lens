@@ -8,9 +8,9 @@
  *      path; the laptop screen stays clear.
  *  B = a changed file with a different commit message (farthest from A). Pinch -> the same card moves
  *      above B and shows B's data.
- *  C = (if any) a changed binary file (0/0 lines in the data, git numstat "-") -> "+0 / -0".
- * The commit line is accepted in full, or ellipsized ("…") when the card's two-line budget is
- * exceeded, as long as the visible part is a prefix covering >= 60 % of the line.
+ *  C = (if any) a changed binary file (binary: true in the data, git numstat "-") -> "이진 파일".
+ * The commit line must be shown in full up to 100 characters (the card shrinks the text to fit 3
+ * lines); beyond that an ellipsized ("…") prefix covering >= 60 % of the line is accepted.
  */
 import {Scenario} from "Leaf.lspkg/Scenarios/scenario/Scenario"
 import {expect} from "Leaf.lspkg/Utils/common/Expect"
@@ -46,12 +46,15 @@ function firstLine(msg: string): string {
 }
 
 function expectCommitShown(path: string, lastCommit: string): void {
-  const actual = textOf("InfoCardCommit")
-  const line = firstLine(lastCommit)
+  // The card may wrap with explicit line breaks; compare with whitespace collapsed.
+  const actual = textOf("InfoCardCommit").replace(/\s+/g, " ").trim()
+  const line = firstLine(lastCommit).replace(/\s+/g, " ").trim()
   if (actual === line) {
     log(`${path}: commit shown in full "${actual}"`)
     return
   }
+  // Up to ~100 characters the card shrinks the text (24 -> 21 -> 19, up to 3 lines) instead of cutting it.
+  expect(line.length > 100, `InfoCardCommit for ${path} shows the full ${line.length}-char commit line (got "${actual}")`).toBe(true)
   const shownPart = actual.length > 0 && actual.substring(actual.length - 1) === ELLIPSIS ? actual.substring(0, actual.length - 1).replace(/\s+$/, "") : null
   const ok = shownPart !== null && shownPart.length > 0 && line.indexOf(shownPart) === 0 && shownPart.length >= 0.6 * line.length
   log(`${path}: commit ellipsized "${actual}" (${shownPart ? shownPart.length : 0}/${line.length} chars of "${line}")`)
@@ -64,7 +67,9 @@ function expectCardFor(main: CodeCityMain, path: string): vec3 {
   expect(card.isEnabledInHierarchy, `InfoCard shown for ${path}`).toBe(true)
   expect(main.getState().selectedPath, "selectedPath").toBe(path)
   expect(textOf("InfoCardTitle"), "InfoCardTitle (file name)").toBe(fileNameOf(path))
-  expect(textOf("InfoCardStats"), "InfoCardStats (+adds / -dels)").toBe("+" + f.additions + " / -" + f.deletions)
+  expect(textOf("InfoCardStats"), "InfoCardStats (+adds / -dels, or 이진 파일 for binary files)").toBe(
+    f.binary === true ? "이진 파일" : "+" + f.additions + " / -" + f.deletions,
+  )
   expect(textOf("InfoCardPath"), "InfoCardPath").toBe(path)
   expectCommitShown(path, f.lastCommit)
 
@@ -116,7 +121,7 @@ export class CodeCityC3CardScenario extends Scenario {
     for (const f of pool) {
       if (posOf(f).distance(pa) > posOf(b).distance(pa)) b = f
     }
-    const binary = changedFiles().find((f) => f.additions === 0 && f.deletions === 0 && f.path !== a.path && f.path !== b.path)
+    const binary = changedFiles().find((f) => f.binary === true && f.path !== a.path && f.path !== b.path)
     log(`A ${a.path} (+${a.additions}/-${a.deletions}), B ${b.path} (+${b.additions}/-${b.deletions}, ${posOf(b).distance(pa).toFixed(1)} cm away), C ${binary ? binary.path : "(no binary changed file)"}`)
 
     // 1. First changed building.
@@ -139,11 +144,11 @@ export class CodeCityC3CardScenario extends Scenario {
     }
     expect(main.getState().laptopScreenClear, "laptopScreenClear with the card moved").toBe(true)
 
-    // 3. A binary file: no line counts in the data -> "+0 / -0".
+    // 3. A binary file: no line counts in the data -> the card says "이진 파일" instead of "+0 / -0".
     if (binary) {
       await openCard(main, interactor, binary.path)
       expectCardFor(main, binary.path)
-      expect(textOf("InfoCardStats"), "binary file stats").toBe("+0 / -0")
+      expect(textOf("InfoCardStats"), "binary file stats").toBe("이진 파일")
       expect(main.getState().laptopScreenClear, "laptopScreenClear with the card on the binary file").toBe(true)
     }
   }

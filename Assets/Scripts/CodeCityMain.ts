@@ -7,6 +7,10 @@
  *   - Routing view events (desk/ghost drop, building pinch, district pinch, card pinch, overview)
  *     into CodeCityState and pushing results to the views, UI modules and audio.
  *   - The single readable test surface: getState() and getBuildingInfo(path).
+ *   - Optional live data (liveFetch, default OFF): the city is always built from the bundled snapshot
+ *     first; CodeCityLiveFetch then refreshes it from the public GitHub API in the background. The
+ *     result is swapped in (relayout + rebuild exactly as at start) ONLY while the plate is still being
+ *     placed; afterwards, or on any failure / 8 s timeout, the bundled data stays (one print line).
  *
  * Expects @inputs (wired by bootstrap): standIns, placement, cityView, audio (optional),
  * infoCard, plateHud, opaqueMaterial, translucentMaterial; plus layout settings.
@@ -14,8 +18,8 @@
  * Must not: create Text or UIKit components (UI lives in *UI.ts), build geometry itself,
  * or touch any sibling component inside onAwake (siblings may not have awoken yet).
  *
- * size reason: ~15 Inspector inputs with hints plus the two test-surface getters; the logic itself
- * is a short orchestration table — every subsystem lives in its own module.
+ * size reason: ~15 Inspector inputs with hints, the two test-surface getters and the live-data swap;
+ * the logic itself is a short orchestration table — every subsystem lives in its own module.
  */
 import { RepoFile, RepoSnapshot } from "./CodeCity/Data/RepoSnapshot";
 import { CodeCityAudio } from "./CodeCityAudio";
@@ -23,13 +27,16 @@ import { CodeCityCityView } from "./CodeCityCityView";
 import { initGeometry } from "./CodeCityGeometry";
 import { CodeCityInfoCardData, CodeCityInfoCardUI } from "./CodeCityInfoCardUI";
 import { computeCityLayout } from "./CodeCityLayout";
+import { LIVE_FETCH_TIMEOUT_SEC, LiveFetchResult, fetchLiveSnapshot } from "./CodeCityLiveFetch";
 import { CodeCityPlacementController } from "./CodeCityPlacementController";
 import { CodeCityPlateHudUI } from "./CodeCityPlateHudUI";
 import {
   BuildingInfo,
   CARD_SIZE_CM,
   CityStateSnapshot,
+  DataSource,
   DEFAULT_LAYOUT_CONFIG,
+  LiveFetchStatus,
   LayoutConfig,
   LayoutResult,
   fileNameOf,
@@ -40,6 +47,8 @@ import { CodeCityState } from "./CodeCityState";
 
 /** Flip to true to wireframe every collider (takes effect on preview restart). */
 const DEBUG_COLLIDERS = false;
+/** Unchanged buildings are this fraction of the log height (in-code constant since liveFetch took its Inspector slot). */
+const UNCHANGED_HEIGHT_SCALE = 0.6;
 
 @component
 export class CodeCityMain extends BaseScriptComponent {
@@ -100,9 +109,8 @@ export class CodeCityMain extends BaseScriptComponent {
   heightRangeCm: vec2 = new vec2(1, 12);
 
   @input
-  @widget(new SliderWidget(0.3, 1, 0.05))
-  @hint("Unchanged buildings are this fraction of the log height")
-  unchangedHeightScale: number = 0.6;
+  @hint("Also fetch this range live from the public GitHub API and swap it in if it arrives before the plate is placed (off = bundled snapshot only)")
+  liveFetch: boolean = false;
 
   /** Dev-only collider wireframe toggle (Hard Rule 6.7). In-code constant, not an Inspector knob (exposure cap). */
   private readonly debugColliders: boolean = DEBUG_COLLIDERS;
@@ -115,6 +123,8 @@ export class CodeCityMain extends BaseScriptComponent {
   private rootLayout: LayoutResult | null = null;
   private state: CodeCityState | null = null;
   private filesByPath: { [path: string]: RepoFile } = {};
+  private dataSource: DataSource = "snapshot";
+  private liveFetchStatus: LiveFetchStatus = "off";
 
   onAwake(): void {
     if (!this.validateInputs()) {
@@ -143,6 +153,8 @@ export class CodeCityMain extends BaseScriptComponent {
       plateSideCm: this.rootLayout ? this.rootLayout.plateSideCm : 0,
       citySide: this.started ? this.placement.getCitySide() : "left",
       laptopScreenClear: this.started ? this.placement.isLaptopScreenClear() : true,
+      dataSource: this.dataSource,
+      liveFetchStatus: this.liveFetchStatus,
     };
   }
 
@@ -193,16 +205,21 @@ export class CodeCityMain extends BaseScriptComponent {
     return ref === undefined || ref === null || isNull(ref);
   }
 
+  /** Sets the data set: snapshot, path index, root layout and a fresh review state. */
+  private loadData(snapshot: RepoSnapshot): void {
+    this.snapshot = snapshot;
+    this.filesByPath = {};
+    for (let i = 0; i < snapshot.files.length; i++) {
+      this.filesByPath[snapshot.files[i].path] = snapshot.files[i];
+    }
+    this.rootLayout = computeCityLayout(snapshot, "", this.layoutConfig);
+    this.state = new CodeCityState(changedPathsOf(snapshot));
+  }
+
   private onStart(): void {
     this.resolvedSnapshotId = resolveSnapshotId(this.snapshotId);
-    this.snapshot = getSnapshot(this.snapshotId);
-    this.filesByPath = {};
-    for (let i = 0; i < this.snapshot.files.length; i++) {
-      this.filesByPath[this.snapshot.files[i].path] = this.snapshot.files[i];
-    }
     this.layoutConfig = this.buildLayoutConfig();
-    this.rootLayout = computeCityLayout(this.snapshot, "", this.layoutConfig);
-    this.state = new CodeCityState(changedPathsOf(this.snapshot));
+    this.loadData(getSnapshot(this.snapshotId));
     const side = this.rootLayout.plateSideCm;
 
     // 1. Stand-in desk + laptop (sets DeskRoot from the camera pose, yaw only).
@@ -239,6 +256,67 @@ export class CodeCityMain extends BaseScriptComponent {
         this.state.getTotalChanged() + " changed, plate " + side + " cm, side " + this.placement.getCitySide() +
         this.densitySuffix(this.rootLayout)
     );
+    if (this.liveFetch) {
+      this.startLiveFetch();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Live data (optional)
+  // ---------------------------------------------------------------------------
+
+  private startLiveFetch(): void {
+    this.liveFetchStatus = "pending";
+    const timer = this.createEvent("DelayedCallbackEvent") as DelayedCallbackEvent;
+    timer.bind(() => {
+      if (this.liveFetchStatus === "pending") {
+        this.liveFetchStatus = "failed";
+        print("CodeCityMain: live fetch timed out after " + LIVE_FETCH_TIMEOUT_SEC + " s — keeping the bundled snapshot.");
+      }
+    });
+    timer.reset(LIVE_FETCH_TIMEOUT_SEC);
+    fetchLiveSnapshot(this.snapshot as RepoSnapshot).then(
+      (res: LiveFetchResult) => this.onLiveFetchDone(res),
+      (err: any) => this.onLiveFetchDone({ ok: false, snapshot: null, reason: String(err), requests: 0, commits: 0, commitLookups: 0 })
+    );
+  }
+
+  private onLiveFetchDone(res: LiveFetchResult): void {
+    if (this.liveFetchStatus !== "pending") {
+      return; // timed out already: the bundled snapshot stays
+    }
+    if (!res.ok || !res.snapshot) {
+      this.liveFetchStatus = "failed";
+      print("CodeCityMain: live fetch failed (" + res.reason + ", " + res.requests + " requests) — keeping the bundled snapshot.");
+      return;
+    }
+    const live = res.snapshot;
+    const changed = changedPathsOf(live).length;
+    const counts = live.files.length + " files, " + changed + " changed, " + res.requests + " requests";
+    if (!this.state || this.state.getPhase() !== "placing" || !this.placement.isPlacing()) {
+      this.liveFetchStatus = "late";
+      print("CodeCityMain: live data arrived after the plate was placed (" + counts + ") — keeping the bundled snapshot.");
+      return;
+    }
+    // Same steps as onStart, minus the desk and event wiring (already in place).
+    this.loadData(live);
+    const side = this.rootLayout.plateSideCm;
+    this.placement.resizePlate(side);
+    this.placement.setCityVolume(side, this.rootLayout.maxHeightCm);
+    this.cityView.rebuild(this.rootLayout);
+    this.cityView.setInteractive(false);
+    this.plateHud.layoutForPlate(side, this.placement.getCitySide());
+    this.plateHud.setRemaining(this.state.getRemaining(), this.state.getTotalChanged());
+    this.plateHud.setCounterVisible(false);
+    this.plateHud.setZoomedFolder("");
+    this.infoCard.hideInfoCard();
+    this.placement.setCardBox(null);
+    if (this.debugColliders) {
+      this.setColliderDebugAll(this.getSceneObject(), true);
+    }
+    this.dataSource = "live";
+    this.liveFetchStatus = "ok";
+    print("CodeCityMain: live data from GitHub swapped in — " + counts + ", plate " + side + " cm" + this.densitySuffix(this.rootLayout));
   }
 
   /** Accurate startup note when the overview had to shrink footprints to keep one cell per building. */
@@ -270,7 +348,7 @@ export class CodeCityMain extends BaseScriptComponent {
       maxPlateSideCm: maxSide,
       minHeightCm: Math.max(0.2, lo),
       maxHeightCm: Math.max(Math.max(0.2, lo), hi),
-      unchangedHeightScale: Math.min(1, Math.max(0.1, this.unchangedHeightScale)),
+      unchangedHeightScale: UNCHANGED_HEIGHT_SCALE,
       plateMarginCm: base.plateMarginCm,
       districtGapCm: base.districtGapCm,
       districtPaddingCm: base.districtPaddingCm,
@@ -374,6 +452,7 @@ export class CodeCityMain extends BaseScriptComponent {
       commitMessage: file.lastCommit,
       status: file.status,
       checked: this.state.isChecked(file.path),
+      binary: !!file.binary,
     };
     this.infoCard.showInfoCard(data, anchor);
   }

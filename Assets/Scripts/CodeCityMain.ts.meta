@@ -34,6 +34,7 @@
     cityView: false
     heightRangeCm: false
     infoCard: false
+    liveFetch: false
     maxPlateSideCm: false
     minPlateSideCm: false
     opaqueMaterial: false
@@ -42,7 +43,6 @@
     snapshotId: false
     standIns: false
     translucentMaterial: false
-    unchangedHeightScale: false
   ScriptTypesHidden:
     {}
   ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
@@ -65,7 +65,7 @@
       minPlateSideCm: !<float> 20.000000
       maxPlateSideCm: !<float> 35.000000
       heightRangeCm: !<Vec2> {x: 1.000000, y: 12.000000}
-      unchangedHeightScale: 0.600000
+      liveFetch: false
   ScriptTypes:
     -
       {}
@@ -83,4 +83,4 @@
     - '// @input float minPlateSideCm = 20 {"hint":"Smallest plate side (cm)"}'
     - '// @input float maxPlateSideCm = 35 {"hint":"Largest plate side (cm)"}'
     - '// @input vec2 heightRangeCm = {1,12} {"hint":"Building height range min/max (cm)"}'
-    - '// @input float unchangedHeightScale = 0.6 {"hint":"Unchanged buildings are this fraction of the log height", "widget":"slider", "min":0.3, "max":1, "step":0.05}'
+    - '// @input bool liveFetch {"hint":"Also fetch this range live from the public GitHub API and swap it in if it arrives before the plate is placed (off = bundled snapshot only)"}'

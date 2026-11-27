@@ -22,3 +22,11 @@ tempAssetGen/
 
 # Added by Lens Studio (LEAF plugin)
 leaf_plugin_settings.json
+
+# Lens Studio Agents-Docs plugin deletes .agents/ as legacy on every save;
+# the plan-lens skill lives in .claude/skills/plan-lens instead
+.agents/
+
+# Lens Studio local editor state (per machine; AGENTS.md says ignore)
+PluginsUserPreferences/
+Workspaces/

@@ -15,6 +15,8 @@ export interface RepoFile {
   deletions: number;
   /** 범위 안에서 이 파일을 바꾼 마지막 커밋 메시지 한 줄. 안 바뀐 파일은 "" */
   lastCommit: string;
+  /** 이진 파일(이미지·소리 등)이라 줄 수를 셀 수 없으면 true. 이때 additions/deletions 는 0 */
+  binary?: boolean;
 }
 
 export interface RepoSnapshot {
@@ -26,5 +28,9 @@ export interface RepoSnapshot {
   head: string;
   /** PR 제목 또는 마지막 커밋 제목 */
   title: string;
+  /** 스냅샷을 만들 때 뺀 경로 접두어(실시간으로 받아온 데이터에도 같은 규칙을 적용) */
+  exclude?: string[];
+  /** 스냅샷을 만들 때 뺀 경로 끝 문자열(예: ".meta") */
+  excludeSuffix?: string[];
   files: RepoFile[];
 }

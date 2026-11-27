@@ -101,6 +101,7 @@ for (const line of git("diff", "--no-renames", "--numstat", base, head).split("\
   if (!file) continue;
   file.additions = add === "-" ? 0 : Number(add);
   file.deletions = del === "-" ? 0 : Number(del);
+  if (add === "-" || del === "-") file.binary = true;
 }
 
 // 바뀐 파일마다 범위 안 마지막 커밋 메시지 한 줄
@@ -117,6 +118,8 @@ const snapshot = {
   base,
   head,
   title,
+  ...(args.exclude.length ? { exclude: args.exclude } : {}),
+  ...(args["exclude-suffix"].length ? { excludeSuffix: args["exclude-suffix"] } : {}),
   files: list,
 };
 

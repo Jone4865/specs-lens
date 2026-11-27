@@ -30,6 +30,7 @@
   PackagePolicy: CanBeUnpacked
   ScriptInputsHidden:
     badgeText: false
+    binaryText: false
     font: false
     hintText: false
   ScriptTypesHidden:
@@ -43,6 +44,7 @@
   DefaultScriptInputs:
     - hintText: 한 번 더 집으면 확인
       badgeText: 확인함
+      binaryText: 이진 파일
       font: !<reference.Font> 00000000-0000-0000-0000-000000000000
   ScriptTypes:
     -
@@ -50,4 +52,5 @@
   InputLines:
     - '// @input string hintText = "한 번 더 집으면 확인" {"hint":"Footer hint shown while the file is not yet checked."}'
     - '// @input string badgeText = "확인함" {"hint":"Footer badge label shown once the file is checked."}'
+    - '// @input string binaryText = "이진 파일" {"hint":"Stats label shown instead of \"+A / -D\" for binary files."}'
     - '// @input Asset.Font font {"hint":"Hangul-capable font for every Text in this module (e.g. Noto Sans KR). Unset = engine default font with its built-in Noto CJK fallback."}'

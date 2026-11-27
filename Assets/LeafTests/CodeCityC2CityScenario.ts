@@ -10,7 +10,8 @@
  *  - Marker/<path> exactly on the changed files and visible;
  *  - changed bodies opaque (deleted: clearer than unchanged), unchanged translucent with brightness 0;
  *  - brightness ordered by churn = additions + deletions (getter and rendered marker colour; equal
- *    churn -> equal brightness, e.g. binary files with 0/0);
+ *    churn -> equal brightness; binary files (no line counts) share one neutral mid intensity and are
+ *    outside the churn ordering);
  *  - unchanged buildings have no Interactable / collider and report interactive=false;
  *  - "big": changed footprint >= 3 cm and > every unchanged footprint in every view visited. On dense
  *    data the overview layout overflows (the Lens keeps changed footprints at its 3 cm floor and
@@ -184,7 +185,15 @@ export class CodeCityC2CityScenario extends Scenario {
     }
 
     // --- Brighter with more change (additions + deletions) ---
-    const byChurn = changed.slice().sort((a, b) => churnOf(b) - churnOf(a))
+    // Binary files have no line counts, so the Lens gives them one neutral mid intensity and they are
+    // outside the churn ordering contract; they must still glow (brightness > 0) and match each other.
+    const binaries = changed.filter((f) => f.binary === true)
+    for (let i = 1; i < binaries.length; i++) {
+      const b0 = main.getBuildingInfo(binaries[0].path).brightness
+      const bi = main.getBuildingInfo(binaries[i].path).brightness
+      expect(Math.abs(b0 - bi) < 1e-6, `binary ${binaries[i].path} as bright as ${binaries[0].path}`).toBe(true)
+    }
+    const byChurn = changed.filter((f) => f.binary !== true).sort((a, b) => churnOf(b) - churnOf(a))
     let strictPairs = 0
     let renderTies = 0
     for (let i = 0; i + 1 < byChurn.length; i++) {

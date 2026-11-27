@@ -15,7 +15,8 @@
  * onInfoCardPinched. It holds no domain state. Shared builders + palette: CodeCitySharedUI.ts.
  * Targets UIKit 4.0.0 / InteractionKit 4.0.0 / LS 5.25.
  * Size (>400 lines): one surface with four nested Flex layouts, the hint/badge footer swap, anchored
- * billboard placement and commit ellipsizing; the 10-arg builder calls are wrapped one arg per line.
+ * billboard placement and commit fitting (size step-down + ellipsizing); the 10-arg builder calls are
+ * wrapped one arg per line.
  */
 import {Button} from "UIKit.lspkg/Scripts/Components/Button/Button"
 import {RoundedRectangle} from "UIKit.lspkg/Scripts/Visuals/RoundedRectangle/RoundedRectangle"
@@ -54,6 +55,8 @@ export interface CodeCityInfoCardData {
   commitMessage: string
   status: string
   checked: boolean
+  /** True for binary files (png/wav/jpg…): stats show the binary label instead of "+0 / -0". */
+  binary?: boolean
 }
 
 // ─── Constants ──────────────────────────────────────────────────────────────
@@ -65,17 +68,17 @@ const CARD_W = 12
 const CARD_H = 6
 const CARD_RADIUS = 0.6
 const PAD_X = 0.6
-const PAD_Y = 0.45
-const ROW_GAP = 0.15
+const PAD_Y = 0.35
+const ROW_GAP = 0.1
 const INNER_W = CARD_W - 2 * PAD_X // 10.8
 
-// Column budget: 1.1 + 0.75 + 1.5 + 0.8 + 3 * 0.15 = 4.6 <= CARD_H - 2 * PAD_Y = 5.1
+// Column budget: 1.1 + 0.75 + 2.3 + 0.8 + 3 * 0.1 = 5.25 <= CARD_H - 2 * PAD_Y = 5.3
 const HEADER_H = 1.1
 const HEADER_GAP = 0.3
 const TITLE_W = 7.4
 const STATS_W = 3.1
 const PATH_H = 0.75
-const COMMIT_H = 1.5
+const COMMIT_H = 2.3
 const FOOTER_H = 0.8
 const BADGE_W = 3.6
 const BADGE_GAP = 0.25
@@ -87,13 +90,22 @@ const SIZE_STATS = 28
 const SIZE_CAPTION = 24
 const SIZE_BADGE = 24
 
-// ~2 wrapped lines at SIZE_CAPTION across INNER_W (ASCII = 1 unit, other = 2 units).
-const COMMIT_BUDGET_UNITS = 72
-const COMMIT_CUT_UNITS = 68
+// Commit fitting. em (cm) = size / 43.886; ~0.55 em per ASCII glyph (1 unit), ~1 em otherwise (2 units).
+// Line advance ~1.45 em, so in COMMIT_H = 2.3 cm: 24 holds 2 lines (1.58 cm), 21 and 19 hold 3 (2.08 / 1.88 cm).
+// First step whose greedy word-wrap fits wins; past the last step the line is ellipsized to 3 lines at 19.
+const EM_CM_PER_SIZE = 1 / 43.886
+const ASCII_EM = 0.55
+const WRAP_SAFETY = 0.94
+const COMMIT_STEPS: ReadonlyArray<{size: number; lines: number}> = [
+  {size: 24, lines: 2},
+  {size: 21, lines: 3},
+  {size: 19, lines: 3}
+]
 const ELLIPSIS = "…"
 
 const DEFAULT_HINT_TEXT = "한 번 더 집으면 확인"
 const DEFAULT_BADGE_TEXT = "확인함"
+const DEFAULT_BINARY_TEXT = "이진 파일"
 
 // ─── Pure formatting ────────────────────────────────────────────────────────
 
@@ -112,29 +124,69 @@ function glyphUnits(ch: string): number {
   return cp !== undefined && cp < 128 ? 1 : 2
 }
 
-/** First non-empty line of the message, ellipsized to ~2 wrapped lines. */
-function formatCommit(message: string): string {
-  let line = ""
+function textUnits(s: string): number {
+  let u = 0
+  for (const ch of Array.from(s)) u += glyphUnits(ch)
+  return u
+}
+
+/** Glyph units that fit on one INNER_W line at this Text.size (with a safety margin). */
+function unitsPerLine(size: number): number {
+  return Math.max(1, Math.floor((INNER_W / (ASCII_EM * size * EM_CM_PER_SIZE)) * WRAP_SAFETY))
+}
+
+/** Greedy word-wrap line count; words longer than a line are hard-broken. */
+function wrappedLineCount(text: string, perLine: number): number {
+  let lines = 1
+  let used = 0
+  for (const word of text.split(/\s+/)) {
+    if (word.length === 0) continue
+    let w = textUnits(word)
+    const need = used === 0 ? w : used + 1 + w
+    if (need <= perLine) {
+      used = need
+      continue
+    }
+    if (used > 0) lines += 1
+    while (w > perLine) {
+      lines += 1
+      w -= perLine
+    }
+    used = w
+  }
+  return lines
+}
+
+function firstLine(message: string): string {
   for (const l of message.split(/\r\n|\r|\n/)) {
     const trimmed = l.trim()
-    if (trimmed.length > 0) {
-      line = trimmed
-      break
-    }
+    if (trimmed.length > 0) return trimmed
   }
+  return ""
+}
+
+/** Longest prefix (+ ellipsis) that wraps within maxLines. */
+function ellipsizeToLines(line: string, perLine: number, maxLines: number): string {
   const chars = Array.from(line)
-  let total = 0
-  for (const ch of chars) total += glyphUnits(ch)
-  if (total <= COMMIT_BUDGET_UNITS) return line
-  let used = 0
-  let out = ""
-  for (const ch of chars) {
-    const w = glyphUnits(ch)
-    if (used + w > COMMIT_CUT_UNITS) break
-    out += ch
-    used += w
+  const cut = (n: number): string => chars.slice(0, n).join("").replace(/\s+$/, "") + ELLIPSIS
+  let lo = 0
+  let hi = chars.length
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2)
+    if (wrappedLineCount(cut(mid), perLine) <= maxLines) lo = mid
+    else hi = mid - 1
   }
-  return out.replace(/\s+$/, "") + ELLIPSIS
+  return cut(lo)
+}
+
+/** First non-empty line of the message at the largest step size that fits; ellipsized only past the last step. */
+function fitCommit(message: string): {text: string; size: number} {
+  const line = firstLine(message)
+  for (const step of COMMIT_STEPS) {
+    if (wrappedLineCount(line, unitsPerLine(step.size)) <= step.lines) return {text: line, size: step.size}
+  }
+  const last = COMMIT_STEPS[COMMIT_STEPS.length - 1]
+  return {text: ellipsizeToLines(line, unitsPerLine(last.size), last.lines), size: last.size}
 }
 
 // ─── Component ──────────────────────────────────────────────────────────────
@@ -148,6 +200,10 @@ export class CodeCityInfoCardUI extends BaseScriptComponent {
   @input
   @hint("Footer badge label shown once the file is checked.")
   badgeText: string = "확인함"
+
+  @input
+  @hint("Stats label shown instead of \"+A / -D\" for binary files.")
+  binaryText: string = "이진 파일"
 
   @input
   @allowUndefined
@@ -275,6 +331,11 @@ export class CodeCityInfoCardUI extends BaseScriptComponent {
     return new vec2(CARD_W, CARD_H)
   }
 
+  /** Current InfoCardCommit Text.size (24, 21 or 19), or 0 before the card is built. */
+  public getCommitTextSize(): number {
+    return this.commitText ? this.commitText.size : 0
+  }
+
   // ─── Build ────────────────────────────────────────────────────────────────
 
   private build(root: SceneObject): void {
@@ -352,12 +413,12 @@ export class CodeCityInfoCardUI extends BaseScriptComponent {
     )
     this.pathText = path.text
 
-    // Commit (wraps to 2 lines, top-aligned).
+    // Commit (wraps to 2-3 lines, top-aligned; size stepped per message in writeContent).
     const commit = makeText(
       content,
       "InfoCardCommit",
       "",
-      SIZE_CAPTION,
+      COMMIT_STEPS[0].size,
       INNER_W,
       COMMIT_H,
       TEXT_PRIMARY,
@@ -366,6 +427,8 @@ export class CodeCityInfoCardUI extends BaseScriptComponent {
       font
     )
     commit.text.verticalAlignment = VerticalAlignment.Top
+    // Safety net only: fitCommit picks the size; Shrink keeps an underestimated wrap from losing a line.
+    commit.text.verticalOverflow = VerticalOverflow.Shrink
     this.commitText = commit.text
 
     // Footer row: hint XOR badge (exactly one registered at a time).
@@ -431,9 +494,15 @@ export class CodeCityInfoCardUI extends BaseScriptComponent {
       this.titleText.text = String(data.fileName ?? "")
       this.titleText.textFill.color = copy4(status === "deleted" ? TEXT_DELETED : TEXT_PRIMARY)
     }
-    if (this.statsText) this.statsText.text = formatStats(data.additions, data.deletions)
+    if (this.statsText) {
+      this.statsText.text = data.binary === true ? this.resolveBinaryText() : formatStats(data.additions, data.deletions)
+    }
     if (this.pathText) this.pathText.text = String(data.path ?? "")
-    if (this.commitText) this.commitText.text = formatCommit(String(data.commitMessage ?? ""))
+    if (this.commitText) {
+      const fitted = fitCommit(String(data.commitMessage ?? ""))
+      this.commitText.size = fitted.size
+      this.commitText.text = fitted.text
+    }
     if (this.hintLabel) this.hintLabel.text = this.resolveHintText()
     if (this.badgeLabel) this.badgeLabel.text = this.resolveBadgeText()
     this.applyChecked(data.checked === true)
@@ -522,6 +591,10 @@ export class CodeCityInfoCardUI extends BaseScriptComponent {
 
   private resolveBadgeText(): string {
     return this.badgeText && this.badgeText.length > 0 ? this.badgeText : DEFAULT_BADGE_TEXT
+  }
+
+  private resolveBinaryText(): string {
+    return this.binaryText && this.binaryText.length > 0 ? this.binaryText : DEFAULT_BINARY_TEXT
   }
 
   private loadCheckIcon(): Texture | null {

@@ -557,6 +557,7 @@
   ScriptInputsDefault:
     hintText: true
     badgeText: true
+    binaryText: true
     font: true
   ScriptTypesDefault:
     {}
@@ -564,6 +565,7 @@
     "":
       hintText: 한 번 더 집으면 확인
       badgeText: 확인함
+      binaryText: 이진 파일
       font: !<reference.Font> 00000000-0000-0000-0000-000000000000
   ScriptTypes:
     "":
@@ -2668,7 +2670,7 @@
     minPlateSideCm: true
     maxPlateSideCm: true
     heightRangeCm: true
-    unchangedHeightScale: true
+    liveFetch: true
   ScriptTypesDefault:
     {}
   ScriptInputs:
@@ -2686,7 +2688,7 @@
       minPlateSideCm: !<float> 20.000000
       maxPlateSideCm: !<float> 35.000000
       heightRangeCm: !<Vec2> {x: 1.000000, y: 12.000000}
-      unchangedHeightScale: 0.600000
+      liveFetch: false
   ScriptTypes:
     "":
       {}
