@@ -36,8 +36,21 @@ export class CodeCityC4CheckScenario extends Scenario {
     await sleep(150)
     expect(main.getState().selectedPath, `card is for ${path}`).toBe(path)
     expect(main.getState().remaining, "opening the card does not check it").toBe(before.remaining)
+    expect(shown("InfoCardConfirm"), "확인하기 button shown in the open card").toBe(true)
 
+    // Pinching the card body only folds it (user design 2026-11-28): no check.
     await pinch(interactor, "InfoCard", true)
+    await waitUntil(() => !req("InfoCard").isEnabledInHierarchy, 2000, () => "card did not fold on a body pinch")
+    await sleep(150)
+    expect(main.getState().remaining, "folding the card does not check it").toBe(before.remaining)
+    expect(req("Marker/" + path).isEnabledInHierarchy, `${path} marker still visible after folding`).toBe(true)
+
+    // Re-open and press 확인하기.
+    await pinch(interactor, "Building/" + path)
+    await waitUntil(() => req("InfoCard").isEnabledInHierarchy && main.getState().selectedPath === path, 2000, () => "card did not re-open")
+    await sleep(150)
+    expect(shown("InfoCardConfirm"), "확인하기 button present after re-opening").toBe(true)
+    await pinch(interactor, "InfoCardConfirm", true)
     await waitUntil(() => !req("Marker/" + path).isEnabledInHierarchy, 2000, () => `Marker/${path} still visible`)
     await sleep(150)
 

@@ -379,7 +379,10 @@ export interface CityStateSnapshot {
   totalChanged: number;
   remaining: number;
   checkedPaths: string[];
+  /** '' when no card is open (folded). */
   selectedPath: string;
+  /** True while the info card is shown for selectedPath. */
+  cardOpen: boolean;
   /** '' = whole city. */
   zoomedFolder: string;
   zoomDepth: number;

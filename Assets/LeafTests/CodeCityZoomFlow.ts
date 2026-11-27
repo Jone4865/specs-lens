@@ -5,9 +5,9 @@
  * 도시로 돌아온다.
  *
  * District pinches aim at the building-free front strip "DistrictHandle/<folder>" (a child of
- * District/<folder> that zooms exactly like the plate): in dense districts the plate centre is
- * covered by buildings. The ray is aimed at a patch of that strip the user can actually see from
- * the eye (findExposedFloorPoint), the way a person aims. All expectations (which buildings stay,
+ * District/<folder> that zooms exactly like the plate) when part of it is visible from the eye
+ * (findExposedFloorPoint); when the strip is hidden behind the district in front, they pinch the
+ * floating folder tab "DistrictTab/<folder>" instead, which every zoomable district has. All expectations (which buildings stay,
  * which districts appear, the folder label) are derived from the active snapshot.
  */
 import {expect} from "Leaf.lspkg/Utils/common/Expect"
@@ -33,24 +33,38 @@ import {
   unionExtents,
 } from "./CodeCityLeafHelpers"
 
-/** Pinches DistrictHandle/<folder> (aimed at a visible patch of the strip) and waits for the zoom. */
+/**
+ * Zooms into `folder` the way a person would: every zoomable district has a floating folder tab
+ * "DistrictTab/<folder>" above the plate's back edge (never hidden by buildings); its floor strip
+ * "DistrictHandle/<folder>" is pinched when some of it is visible from the eye, otherwise the tab.
+ */
 export async function zoomIntoFolder(interactor: CodeCityAimedInteractor, main: CodeCityMain, folder: string): Promise<void> {
   const handleName = "DistrictHandle/" + folder
+  const tabName = "DistrictTab/" + folder
   const handle = findInteractableByName(handleName, undefined, true)
   expect(handle !== undefined, `${handleName} exists with an enabled Interactable`).toBe(true)
+  const tab = findInteractableByName(tabName, undefined, true)
+  expect(tab !== undefined, `${tabName} folder tab exists with an enabled Interactable`).toBe(true)
   const p = findExposedFloorPoint(handleName)
-  expect(p !== null, `some of ${handleName} is visible (pinchable) from the user's eye`).toBe(true)
-  interactor.aimWorld = p
-  log(`aiming at exposed ${handleName} point ${p.toString()}`)
-  try {
-    await pinch(interactor, handleName, true)
-  } finally {
-    interactor.aimWorld = null
+  let used = ""
+  if (p !== null) {
+    interactor.aimWorld = p
+    log(`aiming at exposed ${handleName} point ${p.toString()}`)
+    try {
+      await pinch(interactor, handleName, true)
+    } finally {
+      interactor.aimWorld = null
+    }
+    used = handleName
+  } else {
+    log(`${handleName} is hidden behind buildings from the eye; pinching the folder tab ${tabName}`)
+    await pinch(interactor, tabName, true)
+    used = tabName
   }
   await waitUntil(
     () => main.getState().zoomedFolder === folder,
     2000,
-    () => `zoomedFolder='${main.getState().zoomedFolder}' after pinching ${handleName} (pinch ignored?)`,
+    () => `zoomedFolder='${main.getState().zoomedFolder}' after pinching ${used} (pinch ignored?)`,
   )
   await sleep(ZOOM_SETTLE_MS)
 }

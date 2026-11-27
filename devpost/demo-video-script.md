@@ -27,16 +27,16 @@
 > (폴더는 동네, 파일은 건물. 바뀐 파일만 공사 중이고 많이 바뀔수록 밝다. 안 바뀐 건 작고 흐리다. 노트북 화면은 가리지 않는다.)
 
 ## 1:05–1:30 카드와 확인
-**화면:** 가장 밝은 건물을 클릭 → 카드(파일 이름, +줄/-줄, 커밋 메시지). 노트북 쪽을 잠깐 봤다가 다시 도시로 돌아와 카드를 클릭 → 공사 표시가 사라지고 "남은 공사 47".
+**화면:** 가장 밝은 건물을 클릭 → 카드가 펼쳐짐(파일 이름, +줄/-줄, 커밋 메시지). 노트북 쪽을 잠깐 봤다가 다시 도시로 돌아와 카드 아래 "확인하기"를 클릭 → 공사 표시가 사라지고 "남은 공사 47". (덤: 다른 건물을 열었다가 같은 건물을 한 번 더 클릭하면 카드가 접히는 것도 1초 보여 주기)
 
-> "I pinch the brightest building: file name, lines added and removed, and the commit message. I read that diff on my laptop, come back, pinch the card — the scaffolding comes down and the counter drops. My hands stay on the keyboard the rest of the time."
-> (가장 밝은 건물을 집어 내용을 보고, 노트북에서 diff를 읽고, 카드를 다시 집으면 공사 표시가 사라지고 숫자가 준다.)
+> "I pinch the brightest building and its card unfolds: file name, lines added and removed, and the commit message. I read that diff on my laptop, come back, and pinch Confirm — the scaffolding comes down and the counter drops. Pinch a building again and the card folds away. My hands stay on the keyboard the rest of the time."
+> (가장 밝은 건물을 집으면 카드가 펼쳐지고, 노트북에서 diff를 읽은 뒤 "확인하기"를 집으면 공사 표시가 사라지고 숫자가 준다. 같은 건물을 다시 집으면 카드가 접힌다.)
 
 ## 1:30–1:55 확대
-**화면:** Assets 동네 앞쪽의 밝은 띠를 클릭 → Assets만 받침판 가득 커지고 "Assets/" 이름이 뜸 → 건물 하나 더 열어 보기 → "전체" 버튼으로 돌아오기.
+**화면:** 도시 뒤쪽 위에 뜬 폴더 탭 줄에서 "Assets"를 클릭(또는 Assets 동네 앞쪽의 밝은 띠) → Assets만 받침판 가득 커지고 "Assets/" 이름과 하위 폴더 탭(Scripts, LeafTests…)이 뜸 → 건물 하나 더 열어 보기 → "전체" 버튼으로 돌아오기.
 
-> "When a district is dense, I pinch its edge to zoom in. One folder fills the plate, then 'All' takes me back."
-> (빽빽한 동네는 가장자리 띠를 집어 확대하고, '전체'로 돌아온다.)
+> "Folder tabs float above the city. When a district is dense, I pinch its tab — or its front edge — to zoom in. One folder fills the plate, then 'All' takes me back."
+> (도시 위에 폴더 탭이 떠 있다. 빽빽한 동네는 탭이나 앞쪽 띠를 집어 확대하고, '전체'로 돌아온다.)
 
 ## 1:55–2:20 마지막 한 방
 **화면:** 다시 전체 도시. 천천히 한 바퀴 둘러봅니다. 화면 아래에 자막: "This city = the 48 files CLAD changed to build this lens (2a755fb → 89aea87)".
@@ -56,6 +56,6 @@
 
 ## 녹화 팁
 - 카드를 열 때는 건물 윗면(지붕)을 클릭하면 가장 잘 집힙니다.
-- 동네 확대는 동네 앞쪽의 밝은 띠를 클릭합니다. 띠가 앞 건물에 가리면 고개를 조금 옮겨 주세요.
+- 동네 확대는 도시 뒤쪽 위의 폴더 탭을 클릭하는 게 가장 쉽습니다. 동네 앞쪽의 밝은 띠도 됩니다.
 - 소리가 들어가게 녹화하면 도시가 올라올 때와 확인할 때 효과음이 납니다.
 - 실제 손 느낌은 기기가 없어 확인하지 못했으므로, 영상에서는 "미리보기에서 시연"이라고 말하는 편이 정직합니다.

@@ -353,6 +353,23 @@ export class CodeCityCityView extends BaseScriptComponent {
     };
   }
 
+  /**
+   * Folders of the live zoomable districts (the ones with a District/<folder> Interactable and a
+   * DistrictHandle/<folder> strip), in layout order. Valid right after build()/applyLayout().
+   */
+  getZoomableDistrictFolders(): string[] {
+    const out: string[] = [];
+    for (const entry of this.districts) {
+      if (!entry.dead && entry.slot.zoomable) out.push(entry.slot.folder);
+    }
+    return out;
+  }
+
+  /** Same guard a district pinch passes: interactive, shown, not rising, not in a zoom tween. */
+  canAcceptPinch(): boolean {
+    return this.canPinch();
+  }
+
   getCurrentLayout(): LayoutResult | null {
     return this.currentLayout;
   }

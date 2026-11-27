@@ -3,18 +3,27 @@
  *
  * Lives on CityUI (CodeCity/DeskRoot/CityAnchor/CityUI). Resolves the scene-authored surface root
  * `InfoCard` (direct child of this.sceneObject) and builds its content at onAwake:
- *   InfoCard (Canvas 12x6, UIKit Button "Ghost" = the single Interactable)
- *     ├─ InfoCardBacking   RoundedRectangle 12x6 (z -0.05)
+ *   InfoCard (Canvas 12x6.5, UIKit Button "Ghost" = body Interactable -> onInfoCardPinched = "fold")
+ *     ├─ InfoCardBacking   RoundedRectangle 12x6.5 (z -0.05)
  *     └─ InfoCardContent   outer column FlexLayout (z +0.1)
  *          ├─ InfoCardHeader  row: InfoCardTitle | InfoCardStats
  *          ├─ InfoCardPath
  *          ├─ InfoCardCommit
- *          └─ InfoCardFooter  row: InfoCardHint  XOR  InfoCardBadge (InfoCardBadgeIcon + InfoCardBadgeText)
+ *          └─ InfoCardFooter  row: InfoCardConfirm  XOR  InfoCardBadge (InfoCardBadgeIcon + InfoCardBadgeText)
+ *               ├─ InfoCardHint     legacy, always hidden + never registered (kept for name lookups)
+ *               └─ InfoCardConfirm  UIKit Button "Ghost" = 2nd Interactable -> onConfirmPressed
+ *                    ├─ InfoCardConfirmBacking  amber RoundedRectangle 10.8x1.3 (local z -0.05)
+ *                    └─ InfoCardConfirmLabel    "확인하기" (local z +0.05)
+ *
+ * The confirm collider sits in FRONT of the body collider (body: card z -1.0..0.0; confirm: card z
+ * +0.05..+0.85), so a pinch on the button hits it first. UIKit Elements act only on the Target phase,
+ * so the bubbled-up event never reaches the body's onTriggerUp: one pinch = one event.
  *
  * Passive view: renders what is pushed via showInfoCard / hideInfoCard and reports intent through
- * onInfoCardPinched. It holds no domain state. Shared builders + palette: CodeCitySharedUI.ts.
+ * onInfoCardPinched (fold) and onConfirmPressed (review). It holds no domain state. Shared builders +
+ * palette: CodeCitySharedUI.ts.
  * Targets UIKit 4.0.0 / InteractionKit 4.0.0 / LS 5.25.
- * Size (>400 lines): one surface with four nested Flex layouts, the hint/badge footer swap, anchored
+ * Size (>400 lines): one surface with four nested Flex layouts, a nested 확인하기 Button, the confirm/badge footer swap, anchored
  * billboard placement and commit fitting (size step-down + ellipsizing); the 10-arg builder calls are
  * wrapped one arg per line.
  */
@@ -24,6 +33,7 @@ import {FlexLayout} from "UIKit.lspkg/Scripts/Components/Layout2D/Flex/FlexLayou
 import {FlexItem} from "UIKit.lspkg/Scripts/Components/Layout2D/Flex/FlexItem"
 import {FlexDirection, FlexJustify, FlexAlign} from "UIKit.lspkg/Scripts/Components/Layout2D/Flex/FlexTypes"
 import {CanvasController} from "UIKit.lspkg/Scripts/Utility/CanvasController"
+import {createChildSceneObjectWithParentLayer} from "UIKit.lspkg/Scripts/Utility/SceneUtilities"
 import Event, {PublicApi} from "InteractionKit.lspkg/Utils/Event"
 import {
   ACCENT_AMBER,
@@ -41,9 +51,11 @@ import {
   makeBacking,
   makeContent,
   makeFlex,
+  makeFlexItem,
   makeIcon,
   makeRow,
   makeText,
+  setAccentHover,
   setBackingHover
 } from "./CodeCitySharedUI"
 
@@ -64,31 +76,46 @@ export interface CodeCityInfoCardData {
 const LOG_TAG = "[CodeCityInfoCardUI]"
 const ROOT_NAME = "InfoCard"
 
+const CONFIRM_NAME = "InfoCardConfirm"
+
 const CARD_W = 12
-const CARD_H = 6
+const CARD_H = 6.5 // +0.5 cm over the original 6 cm to fit the 1.3 cm 확인하기 button
 const CARD_RADIUS = 0.6
 const PAD_X = 0.6
 const PAD_Y = 0.35
 const ROW_GAP = 0.1
 const INNER_W = CARD_W - 2 * PAD_X // 10.8
 
-// Column budget: 1.1 + 0.75 + 2.3 + 0.8 + 3 * 0.1 = 5.25 <= CARD_H - 2 * PAD_Y = 5.3
+// Column budget: 1.1 + 0.75 + 2.3 + 1.3 + 3 * 0.1 = 5.75 <= CARD_H - 2 * PAD_Y = 5.8
 const HEADER_H = 1.1
 const HEADER_GAP = 0.3
 const TITLE_W = 7.4
 const STATS_W = 3.1
 const PATH_H = 0.75
 const COMMIT_H = 2.3
-const FOOTER_H = 0.8
+const FOOTER_H = 1.3
+const BADGE_ROW_H = 0.8
 const BADGE_W = 3.6
 const BADGE_GAP = 0.25
 const BADGE_ICON_CM = 0.7
 const BADGE_TEXT_W = 2.65
 
+// 확인하기 button: full inner width, own collider in front of the body collider.
+// InfoCardConfirm sits in the content layer (card z +0.1); collider center local +0.35 => card z +0.45,
+// depth 0.8 => card z +0.05..+0.85. Body collider: center -0.5, depth 1 => card z -1.0..0.0.
+const CONFIRM_W = INNER_W
+const CONFIRM_H = FOOTER_H
+const CONFIRM_RADIUS = 0.45
+const CONFIRM_COLLIDER_Z = 0.35
+const CONFIRM_COLLIDER_DEPTH = 0.8
+const CONFIRM_LABEL_Z = 0.05
+const CONFIRM_LABEL_INSET = 0.3
+
 const SIZE_TITLE = 32
 const SIZE_STATS = 28
 const SIZE_CAPTION = 24
 const SIZE_BADGE = 24
+const SIZE_CONFIRM = 30
 
 // Commit fitting. em (cm) = size / 43.886; ~0.55 em per ASCII glyph (1 unit), ~1 em otherwise (2 units).
 // Line advance ~1.45 em, so in COMMIT_H = 2.3 cm: 24 holds 2 lines (1.58 cm), 21 and 19 hold 3 (2.08 / 1.88 cm).
@@ -103,7 +130,7 @@ const COMMIT_STEPS: ReadonlyArray<{size: number; lines: number}> = [
 ]
 const ELLIPSIS = "…"
 
-const DEFAULT_HINT_TEXT = "한 번 더 집으면 확인"
+const DEFAULT_CONFIRM_TEXT = "확인하기"
 const DEFAULT_BADGE_TEXT = "확인함"
 const DEFAULT_BINARY_TEXT = "이진 파일"
 
@@ -194,8 +221,12 @@ function fitCommit(message: string): {text: string; size: number} {
 @component
 export class CodeCityInfoCardUI extends BaseScriptComponent {
   @input
-  @hint("Footer hint shown while the file is not yet checked.")
-  hintText: string = "한 번 더 집으면 확인"
+  @hint("Legacy, unused: the footer now shows the 확인하기 button. InfoCardHint stays hidden and empty.")
+  hintText: string = ""
+
+  @input
+  @hint("Label of the 확인하기 button shown in the footer while the file is not yet checked.")
+  confirmText: string = "확인하기"
 
   @input
   @hint("Footer badge label shown once the file is checked.")
@@ -213,7 +244,12 @@ export class CodeCityInfoCardUI extends BaseScriptComponent {
   font: Font
 
   private readonly pinchedEvent = new Event<void>()
+  /** Pinch on the card body (InfoCard) — means "fold the card". */
   public readonly onInfoCardPinched: PublicApi<void> = this.pinchedEvent.publicApi()
+
+  private readonly confirmPressedEvent = new Event<void>()
+  /** Pinch released on the 확인하기 button (InfoCardConfirm); once per pinch, only while it is visible. */
+  public readonly onConfirmPressed: PublicApi<void> = this.confirmPressedEvent.publicApi()
 
   private root: SceneObject | null = null
   private built: boolean = false
@@ -236,9 +272,14 @@ export class CodeCityInfoCardUI extends BaseScriptComponent {
 
   private hintObject: SceneObject | null = null
   private badgeObject: SceneObject | null = null
-  private hintItem: FlexItem | null = null
   private badgeItem: FlexItem | null = null
   private footerShowsBadge: boolean = false
+
+  private confirmObject: SceneObject | null = null
+  private confirmItem: FlexItem | null = null
+  private confirmButton: Button | null = null
+  private confirmBacking: RoundedRectangle | null = null
+  private confirmLabel: Text | null = null
 
   private anchorLocal: vec3 = vec3.zero()
   private hasAnchor: boolean = false
@@ -296,7 +337,10 @@ export class CodeCityInfoCardUI extends BaseScriptComponent {
       const wasHidden = !root.enabled
       if (wasHidden) root.enabled = true
       this.forceLayouts()
-      if (wasHidden) setBackingHover(this.backing, false)
+      if (wasHidden) {
+        setBackingHover(this.backing, false)
+        setAccentHover(this.confirmBacking, false)
+      }
       if (this.lateUpdate) this.lateUpdate.enabled = true
       this.place()
     } catch (e) {
@@ -311,6 +355,7 @@ export class CodeCityInfoCardUI extends BaseScriptComponent {
     try {
       root.enabled = false
       setBackingHover(this.backing, false)
+      setAccentHover(this.confirmBacking, false)
     } catch (e) {
       print(LOG_TAG + " hideInfoCard failed: " + e)
     }
@@ -319,6 +364,14 @@ export class CodeCityInfoCardUI extends BaseScriptComponent {
   public isInfoCardVisible(): boolean {
     const root = this.liveRoot()
     return root !== null && root.enabled
+  }
+
+  /** True while the card is shown AND its 확인하기 button is shown (i.e. the file is not yet checked). */
+  public isConfirmVisible(): boolean {
+    const root = this.liveRoot()
+    const confirm = this.confirmObject
+    if (!root || !root.enabled || !this.built) return false
+    return confirm !== null && !isNull(confirm) && confirm.enabled
   }
 
   /** The resolved InfoCard surface root, or null when the scene wiring is missing. */
@@ -431,17 +484,18 @@ export class CodeCityInfoCardUI extends BaseScriptComponent {
     commit.text.verticalOverflow = VerticalOverflow.Shrink
     this.commitText = commit.text
 
-    // Footer row: hint XOR badge (exactly one registered at a time).
+    // Footer row: 확인하기 button XOR badge (exactly one registered at a time).
     const footer = makeRow(content, "InfoCardFooter", INNER_W, FOOTER_H, 0, FlexJustify.Start, FlexAlign.Center)
     this.footerFlex = footer.flex
 
+    // Legacy hint line: kept as a named object for lookups, always hidden, empty, never registered.
     const hint = makeText(
       footer.so,
       "InfoCardHint",
-      this.resolveHintText(),
+      "",
       SIZE_CAPTION,
       INNER_W,
-      FOOTER_H,
+      BADGE_ROW_H,
       TEXT_HINT,
       L,
       HorizontalOverflow.Ellipsis,
@@ -449,9 +503,11 @@ export class CodeCityInfoCardUI extends BaseScriptComponent {
     )
     this.hintLabel = hint.text
     this.hintObject = hint.text.getSceneObject()
-    this.hintItem = hint.item
+    this.hintObject.enabled = false
 
-    const badge = makeRow(footer.so, "InfoCardBadge", BADGE_W, FOOTER_H, BADGE_GAP, FlexJustify.Start, FlexAlign.Center)
+    this.buildConfirm(footer.so, font)
+
+    const badge = makeRow(footer.so, "InfoCardBadge", BADGE_W, BADGE_ROW_H, BADGE_GAP, FlexJustify.Start, FlexAlign.Center)
     this.badgeFlex = badge.flex
     this.badgeObject = badge.so
     this.badgeItem = badge.item
@@ -466,7 +522,7 @@ export class CodeCityInfoCardUI extends BaseScriptComponent {
       this.resolveBadgeText(),
       SIZE_BADGE,
       BADGE_TEXT_W,
-      FOOTER_H,
+      BADGE_ROW_H,
       ACCENT_DONE,
       L,
       shrink,
@@ -476,12 +532,68 @@ export class CodeCityInfoCardUI extends BaseScriptComponent {
     badge.flex.addItems(badgeItems)
     this.badgeLabel = badgeText.text
 
-    footer.flex.addItems([hint.item])
+    if (this.confirmItem) footer.flex.addItems([this.confirmItem])
     this.footerShowsBadge = false
     badge.so.enabled = false
-    hint.text.getSceneObject().enabled = true
+    if (this.confirmObject) this.confirmObject.enabled = true
 
     outer.addItems([header.item, path.item, commit.item, footer.item])
+  }
+
+  /**
+   * InfoCardConfirm: full-width amber 확인하기 button in the footer, its own UIKit Button (2nd Interactable).
+   * Paint order under the root Canvas: backing (local z -0.05) -> Button visual -> label (local z +0.05).
+   */
+  private buildConfirm(parent: SceneObject, font: Font | undefined): void {
+    const so = createChildSceneObjectWithParentLayer(CONFIRM_NAME, parent)
+    this.confirmObject = so
+
+    this.confirmBacking = makeBacking(so, CONFIRM_NAME + "Backing", CONFIRM_W, CONFIRM_H, CONFIRM_RADIUS)
+    setAccentHover(this.confirmBacking, false)
+
+    try {
+      const btn = so.createComponent(Button.getTypeName()) as Button
+      btn.setVariant({theme: "System3", shape: "Rectangle", style: "Ghost"})
+      btn.size = new vec3(CONFIRM_W, CONFIRM_H, 1)
+      btn.colliderFitElement = false
+      btn.colliderSize = new vec3(CONFIRM_W, CONFIRM_H, CONFIRM_COLLIDER_DEPTH)
+      btn.colliderCenter = new vec3(0, 0, CONFIRM_COLLIDER_Z)
+      btn.playAudio = false
+      btn.initialize()
+      btn.onTriggerUp.add(() => this.fireConfirm())
+      btn.onHoverEnter.add(() => setAccentHover(this.confirmBacking, true))
+      btn.onHoverExit.add(() => setAccentHover(this.confirmBacking, false))
+      this.confirmButton = btn
+    } catch (e) {
+      print(LOG_TAG + " " + CONFIRM_NAME + ": Button setup failed (" + e + "); label renders but is not interactive.")
+    }
+
+    const labelSo = createChildSceneObjectWithParentLayer(CONFIRM_NAME + "Label", so)
+    labelSo.getTransform().setLocalPosition(new vec3(0, 0, CONFIRM_LABEL_Z))
+    const label = labelSo.createComponent("Component.Text") as Text
+    if (font) label.font = font
+    label.text = this.resolveConfirmText()
+    label.size = SIZE_CONFIRM
+    label.depthTest = true
+    label.horizontalAlignment = HorizontalAlignment.Center
+    label.verticalAlignment = VerticalAlignment.Center
+    label.horizontalOverflow = HorizontalOverflow.Shrink
+    label.verticalOverflow = VerticalOverflow.Truncate
+    const halfW = CONFIRM_W / 2 - CONFIRM_LABEL_INSET
+    label.layoutRect = Rect.create(-halfW, halfW, -CONFIRM_H / 2, CONFIRM_H / 2)
+    label.textFill.color = copy4(TEXT_PRIMARY)
+    this.confirmLabel = label
+
+    this.confirmItem = makeFlexItem(so, CONFIRM_W, CONFIRM_H)
+  }
+
+  private fireConfirm(): void {
+    if (!this.isConfirmVisible()) return
+    try {
+      this.confirmPressedEvent.invoke()
+    } catch (e) {
+      print(LOG_TAG + " onConfirmPressed listener threw (" + e + ").")
+    }
   }
 
   // ─── Content ──────────────────────────────────────────────────────────────
@@ -503,32 +615,37 @@ export class CodeCityInfoCardUI extends BaseScriptComponent {
       this.commitText.size = fitted.size
       this.commitText.text = fitted.text
     }
-    if (this.hintLabel) this.hintLabel.text = this.resolveHintText()
+    if (this.confirmLabel) this.confirmLabel.text = this.resolveConfirmText()
     if (this.badgeLabel) this.badgeLabel.text = this.resolveBadgeText()
     this.applyChecked(data.checked === true)
   }
 
-  /** Swaps which footer cell is registered with the footer layout (disabled items still take space). */
+  /**
+   * Unchecked: InfoCardConfirm shown + registered, badge hidden. Checked: badge shown + registered,
+   * InfoCardConfirm hidden. Swaps registration because disabled items still take layout space.
+   */
   private applyChecked(checked: boolean): void {
     const footer = this.footerFlex
-    const hintItem = this.hintItem
+    const confirmItem = this.confirmItem
     const badgeItem = this.badgeItem
-    const hintObject = this.hintObject
+    const confirmObject = this.confirmObject
     const badgeObject = this.badgeObject
-    if (!footer || !hintItem || !badgeItem || !hintObject || !badgeObject) return
+    if (!footer || !confirmItem || !badgeItem || !confirmObject || !badgeObject) return
     try {
       if (checked !== this.footerShowsBadge) {
         if (checked) {
-          footer.removeItems([hintItem])
+          footer.removeItems([confirmItem])
           footer.addItems([badgeItem])
         } else {
           footer.removeItems([badgeItem])
-          footer.addItems([hintItem])
+          footer.addItems([confirmItem])
         }
         this.footerShowsBadge = checked
       }
-      hintObject.enabled = !checked
+      if (this.hintObject) this.hintObject.enabled = false
+      confirmObject.enabled = !checked
       badgeObject.enabled = checked
+      setAccentHover(this.confirmBacking, false)
     } catch (e) {
       print(LOG_TAG + " footer swap failed: " + e)
     }
@@ -585,8 +702,8 @@ export class CodeCityInfoCardUI extends BaseScriptComponent {
     return root
   }
 
-  private resolveHintText(): string {
-    return this.hintText && this.hintText.length > 0 ? this.hintText : DEFAULT_HINT_TEXT
+  private resolveConfirmText(): string {
+    return this.confirmText && this.confirmText.length > 0 ? this.confirmText : DEFAULT_CONFIRM_TEXT
   }
 
   private resolveBadgeText(): string {

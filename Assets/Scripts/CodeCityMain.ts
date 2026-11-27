@@ -4,8 +4,13 @@
  * Owns:
  *   - The orchestration table: in OnStartEvent (every child component has awoken by then)
  *     standIns.build -> placement.begin -> cityView.build -> HUD/card reset -> event routing.
- *   - Routing view events (desk/ghost drop, building pinch, district pinch, card pinch, overview)
- *     into CodeCityState and pushing results to the views, UI modules and audio.
+ *   - Routing view events (desk/ghost drop, building pinch, district pinch, folder-tab press, card
+ *     pinch, card confirm, overview) into CodeCityState and pushing results to the views, UI modules
+ *     and audio. Folder tabs (plateHud.setDistrictTabs) mirror the current view's zoomable districts:
+ *     hidden ([]) while placing / rising, refreshed after the rise and on every zoom / overview.
+ *   - Card flow: pinch a changed building -> card opens above it; pinch the same building again or the
+ *     card body -> card folds (selection cleared); pinch another changed building -> card moves there.
+ *     Only the card's 확인하기 button (infoCard.onConfirmPressed) marks the file checked, then folds.
  *   - The single readable test surface: getState() and getBuildingInfo(path).
  *   - Optional live data (liveFetch, default OFF): the city is always built from the bundled snapshot
  *     first; CodeCityLiveFetch then refreshes it from the public GitHub API in the background. The
@@ -44,6 +49,23 @@ import {
 import { changedPathsOf, getSnapshot, resolveSnapshotId } from "./CodeCitySnapshots";
 import { CodeCityStandIns } from "./CodeCityStandIns";
 import { CodeCityState } from "./CodeCityState";
+import { PublicApi } from "InteractionKit.lspkg/Utils/Event";
+
+/** One folder tab on the HUD tab row (ui contract). */
+interface DistrictTab {
+  folder: string;
+  label: string;
+}
+
+/**
+ * Folder-tab surface of CodeCityPlateHudUI (ui contract). Typed structurally and resolved at runtime,
+ * so a HUD build without the tab row still compiles and runs (tabs simply absent).
+ */
+interface DistrictTabsHud {
+  setDistrictTabs(tabs: DistrictTab[], plateSideCm: number, citySide: string): void;
+  readonly onDistrictTabPressed: PublicApi<string>;
+  getDistrictTabFolders(): string[];
+}
 
 /** Flip to true to wireframe every collider (takes effect on preview restart). */
 const DEBUG_COLLIDERS = false;
@@ -117,6 +139,11 @@ export class CodeCityMain extends BaseScriptComponent {
 
   // ----- Runtime state -----
   private started = false;
+  /** True only while the info card is shown for state.getSelectedPath(). */
+  private cardOpen = false;
+  /** Path + getTime() of the last fold caused by a card-body pinch (same-frame confirm grace). */
+  private lastBodyFoldPath = "";
+  private lastBodyFoldTime = -1;
   private snapshot: RepoSnapshot | null = null;
   private resolvedSnapshotId = "";
   private layoutConfig: LayoutConfig = DEFAULT_LAYOUT_CONFIG;
@@ -148,6 +175,7 @@ export class CodeCityMain extends BaseScriptComponent {
       remaining: st ? st.getRemaining() : 0,
       checkedPaths: st ? st.getCheckedPaths() : [],
       selectedPath: st ? st.getSelectedPath() : "",
+      cardOpen: this.cardOpen,
       zoomedFolder: st ? st.getZoomedFolder() : "",
       zoomDepth: st ? st.getZoomDepth() : 0,
       plateSideCm: this.rootLayout ? this.rootLayout.plateSideCm : 0,
@@ -235,6 +263,7 @@ export class CodeCityMain extends BaseScriptComponent {
     this.plateHud.setRemaining(this.state.getRemaining(), this.state.getTotalChanged());
     this.plateHud.setCounterVisible(false);
     this.plateHud.setZoomedFolder("");
+    this.pushDistrictTabs(false);
     this.infoCard.hideInfoCard();
 
     // 5. Event routing.
@@ -245,7 +274,16 @@ export class CodeCityMain extends BaseScriptComponent {
     this.cityView.onBuildingPinched.add((path: string) => this.onBuildingPinched(path));
     this.cityView.onDistrictPinched.add((folder: string) => this.onDistrictPinched(folder));
     this.infoCard.onInfoCardPinched.add(() => this.onInfoCardPinched());
+    this.infoCard.onConfirmPressed.add(() => this.onConfirmPressed());
     this.plateHud.onOverviewPressed.add(() => this.onOverviewPressed());
+    const tabsHud = this.getTabsHud();
+    if (tabsHud) {
+      tabsHud.onDistrictTabPressed.add((folder: string) => this.onDistrictTabPressed(folder));
+    } else {
+      print("CodeCityMain: plateHud has no folder-tab row (setDistrictTabs/onDistrictTabPressed) — districts zoom by pinch only.");
+    }
+    // The tab row (and any future HUD surface) joins the laptop-screen occlusion test.
+    this.placement.setHudSurfaceProvider(() => this.plateHud.getSurfaceRoots());
 
     if (this.debugColliders) {
       this.setColliderDebugAll(this.getSceneObject(), true);
@@ -309,7 +347,9 @@ export class CodeCityMain extends BaseScriptComponent {
     this.plateHud.setRemaining(this.state.getRemaining(), this.state.getTotalChanged());
     this.plateHud.setCounterVisible(false);
     this.plateHud.setZoomedFolder("");
+    this.pushDistrictTabs(false);
     this.infoCard.hideInfoCard();
+    this.cardOpen = false;
     this.placement.setCardBox(null);
     if (this.debugColliders) {
       this.setColliderDebugAll(this.getSceneObject(), true);
@@ -365,6 +405,7 @@ export class CodeCityMain extends BaseScriptComponent {
       return;
     }
     this.standIns.setDeskInteractable(false);
+    this.pushDistrictTabs(false);
     this.playSfx("rise");
     this.cityView.playRise(() => this.onRiseFinished());
   }
@@ -376,6 +417,7 @@ export class CodeCityMain extends BaseScriptComponent {
     this.cityView.setInteractive(true);
     this.refreshCounter();
     this.plateHud.setCounterVisible(true);
+    this.pushDistrictTabs(true);
   }
 
   private onBuildingPinched(path: string): void {
@@ -386,23 +428,54 @@ export class CodeCityMain extends BaseScriptComponent {
     if (!file || file.status === "unchanged") {
       return;
     }
+    // Same building while its card is open -> fold (checked or not).
+    if (this.cardOpen && this.state.getSelectedPath() === path) {
+      this.closeCard();
+      this.playSfx("select");
+      return;
+    }
+    // Closed, or a different building -> open / move the card here.
     this.state.select(path);
     this.cityView.setSelected(path);
     this.playSfx("select");
     this.showCardFor(file);
   }
 
+  /** Card body pinch = fold. It never marks anything checked. */
   private onInfoCardPinched(): void {
+    if (!this.isPlaced() || !this.cardOpen) {
+      return;
+    }
+    this.lastBodyFoldPath = this.state.getSelectedPath();
+    this.lastBodyFoldTime = getTime();
+    this.closeCard();
+    this.playSfx("select");
+  }
+
+  /** 확인하기 button: mark the selected file checked, then fold. No-op for an already-checked file. */
+  private onConfirmPressed(): void {
     if (!this.isPlaced()) {
       return;
     }
-    const path = this.state.getSelectedPath();
-    if (path !== "" && this.state.checkSelected()) {
+    let path = this.cardOpen ? this.state.getSelectedPath() : "";
+    // If the button press also bubbled to the card body and that fold ran first this frame,
+    // still honour the confirm for the file the card was showing.
+    if (path === "" && this.lastBodyFoldPath !== "" && this.lastBodyFoldTime === getTime()) {
+      path = this.lastBodyFoldPath;
+      this.state.select(path);
+    }
+    this.lastBodyFoldPath = "";
+    if (path === "" || this.state.isChecked(path)) {
+      if (!this.cardOpen) {
+        this.state.clearSelection();
+      }
+      return;
+    }
+    if (this.state.checkSelected()) {
       this.cityView.setChecked(path, true);
       this.playSfx("check");
       this.refreshCounter();
     }
-    // Checked -> the card goes away; re-opened on an already-checked building it just closes.
     this.closeCard();
   }
 
@@ -413,6 +486,20 @@ export class CodeCityMain extends BaseScriptComponent {
     this.closeCard();
     this.applyZoom(folder);
     this.playSfx("select");
+  }
+
+  /**
+   * Folder tab = pinching that district's floor / handle strip: same guards (placed, no rise or zoom
+   * tween in progress) and the same path (zoom one level, card folds, FolderLabel / 전체, SelectTick).
+   */
+  private onDistrictTabPressed(folder: string): void {
+    if (!this.isPlaced() || !this.cityView.canAcceptPinch()) {
+      return;
+    }
+    if (typeof folder !== "string" || this.cityView.getZoomableDistrictFolders().indexOf(folder) < 0) {
+      return;
+    }
+    this.onDistrictPinched(folder);
   }
 
   private onOverviewPressed(): void {
@@ -455,9 +542,11 @@ export class CodeCityMain extends BaseScriptComponent {
       binary: !!file.binary,
     };
     this.infoCard.showInfoCard(data, anchor);
+    this.cardOpen = true;
   }
 
   private closeCard(): void {
+    this.cardOpen = false;
     this.infoCard.hideInfoCard();
     this.state.clearSelection();
     this.cityView.setSelected("");
@@ -470,9 +559,42 @@ export class CodeCityMain extends BaseScriptComponent {
     this.cityView.applyLayout(layout, true);
     this.placement.setCityVolume(side, layout.maxHeightCm);
     this.plateHud.setZoomedFolder(folder);
+    this.pushDistrictTabs(true);
     if (this.debugColliders) {
       this.setColliderDebugAll(this.getSceneObject(), true);
     }
+  }
+
+  /** The HUD's folder-tab surface, or null when this CodeCityPlateHudUI build has none. */
+  private getTabsHud(): DistrictTabsHud | null {
+    if (this.isMissing(this.plateHud)) {
+      return null;
+    }
+    const h = this.plateHud as unknown as Partial<DistrictTabsHud>;
+    if (typeof h.setDistrictTabs !== "function" || !h.onDistrictTabPressed) {
+      return null;
+    }
+    return h as DistrictTabsHud;
+  }
+
+  /**
+   * Pushes the current view's zoomable child folders (exactly the District/<folder> +
+   * DistrictHandle/<folder> set, layout order; label = last path segment). show=false hides the row.
+   */
+  private pushDistrictTabs(show: boolean): void {
+    const hud = this.getTabsHud();
+    if (!hud) {
+      return;
+    }
+    const tabs: DistrictTab[] = [];
+    if (show) {
+      const folders = this.cityView.getZoomableDistrictFolders();
+      for (let i = 0; i < folders.length; i++) {
+        tabs.push({ folder: folders[i], label: fileNameOf(folders[i]) });
+      }
+    }
+    const side = this.rootLayout ? this.rootLayout.plateSideCm : 0;
+    hud.setDistrictTabs(tabs, side, this.placement.getCitySide());
   }
 
   private refreshCounter(): void {

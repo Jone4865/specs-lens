@@ -37,7 +37,7 @@ export class CodeCityReviewCompleteScenario extends Scenario {
       await pinch(interactor, "Building/" + f.path)
       await waitUntil(() => req("InfoCard").isEnabledInHierarchy && main.getState().selectedPath === f.path, 2000, () => `card for ${f.path}`)
       await sleep(80)
-      await pinch(interactor, "InfoCard", true)
+      await pinch(interactor, "InfoCardConfirm", true)
       await waitUntil(() => main.getState().remaining === before - 1, 2000, () => `remaining after checking ${f.path}`)
       await sleep(80)
       const counter = textOf("RemainingCounterText")
@@ -64,11 +64,11 @@ export class CodeCityReviewCompleteScenario extends Scenario {
     await sleep(150)
     expect(main.getState().selectedPath, "re-opened card is for the checked building").toBe(again)
     expect(shown("InfoCardBadge"), "확인함 badge shown on a checked building's card").toBe(true)
-    expect(shown("InfoCardHint"), "check hint hidden on a checked building's card").toBe(false)
+    expect(shown("InfoCardConfirm"), "확인하기 button hidden on a checked building's card").toBe(false)
     expect(textOf("InfoCardBadgeText"), "badge text").toBe("확인함")
     await pinch(interactor, "InfoCard", true)
     await sleep(200)
-    expect(main.getState().remaining, "remaining unchanged by re-pinching a checked card").toBe(0)
+    expect(main.getState().remaining, "remaining unchanged by folding a checked card").toBe(0)
     expect(req("InfoCard").isEnabledInHierarchy, "card closes").toBe(false)
   }
 }

@@ -1,8 +1,10 @@
 /**
- * CodeCityPlateHudUI — passive view for the three plate-anchored HUD surfaces under CityUI:
+ * CodeCityPlateHudUI — passive view for the plate-anchored HUD surfaces under CityUI:
  * RemainingCounter (pending/done counter), OverviewButton (return to overview), FolderLabel
- * (zoomed folder path). It renders what is pushed and reports intent (onOverviewPressed);
- * it holds no domain state. Each surface root gets a Canvas, a backing at z -0.05 and one content
+ * (zoomed folder path) and DistrictTabs (runtime row of folder tabs floating above the plate's back
+ * edge, one UIKit Button "DistrictTab/<folder>" each, so a district is zoomable even when its floor
+ * handle strip is hidden behind taller buildings). It renders what is pushed and reports intent
+ * (onOverviewPressed, onDistrictTabPressed); it holds no domain state. Each surface root gets a Canvas, a backing at z -0.05 and one content
  * layer at z +0.1. Shared builders + palette: CodeCitySharedUI.ts.
  * Targets UIKit 4.0.0 / InteractionKit 4.0.0 / LS 5.25.
  * Size (>400 lines): three independent surfaces (counter, button, label), each with its own
@@ -14,10 +16,12 @@ import {FlexLayout} from "UIKit.lspkg/Scripts/Components/Layout2D/Flex/FlexLayou
 import {FlexItem} from "UIKit.lspkg/Scripts/Components/Layout2D/Flex/FlexItem"
 import {FlexDirection, FlexJustify, FlexAlign} from "UIKit.lspkg/Scripts/Components/Layout2D/Flex/FlexTypes"
 import {CanvasController} from "UIKit.lspkg/Scripts/Utility/CanvasController"
+import {createChildSceneObjectWithParentLayer} from "UIKit.lspkg/Scripts/Utility/SceneUtilities"
 import Event, {PublicApi} from "InteractionKit.lspkg/Utils/Event"
 import {
   ACCENT_AMBER,
   ACCENT_DONE,
+  CONTENT_Z,
   ICON_DEFAULT,
   TEXT_HINT,
   TEXT_PRIMARY,
@@ -56,6 +60,64 @@ const OVERVIEW_W = 4.5
 const OVERVIEW_H = 4.5
 const FOLDER_W = 11
 const FOLDER_H = 2.6
+
+// DistrictTabs (runtime row root under CityUI; one Button child per tab).
+const ROOT_TABS = "DistrictTabs"
+const TAB_PREFIX = "DistrictTab/"
+const TAB_H = 1.8
+const TAB_GAP = 0.4 // between tabs in a row
+const TAB_ROW_GAP = 0.4 // between rows
+const TAB_MAX_W = 7
+const TAB_MIN_W = 3.5 // below this, wrap into another row
+const TAB_MAX_ROWS = 3 // 2 rows cover the realistic <= ~12 tabs; a 3rd only for pathological counts
+const TAB_RADIUS = 0.5
+const TAB_LABEL_INSET = 0.25
+const TAB_TEXT_SIZE = 24
+const TABS_BOTTOM_ROW_Y = 13 // bottom row center; tallest building is 12 cm
+const TABS_Z_OFFSET = 1 // row sits at z = -(plateSide/2 + 1): just past the plate's back edge
+const FOLDER_Y_MIN = 16
+const FOLDER_CLEARANCE = 0.4 // gap between the top tab row and the FolderLabel's bottom edge
+const FOLDER_Z_OFFSET = 1.5
+
+type DistrictTabInput = {folder: string; label: string}
+type DistrictTab = {folder: string; so: SceneObject}
+type TabGrid = {rows: number; perRow: number; tabW: number}
+
+/** Rows/width for n tabs across the plate width: one row while tabs stay >= TAB_MIN_W, else wrap. */
+function computeTabGrid(n: number, plateSide: number): TabGrid {
+  const widthFor = (perRow: number): number => (plateSide - TAB_GAP * (perRow - 1)) / perRow
+  let rows = 1
+  let perRow = n
+  let w = widthFor(perRow)
+  while (w < TAB_MIN_W && rows < TAB_MAX_ROWS && perRow > 1) {
+    rows++
+    perRow = Math.ceil(n / rows)
+    w = widthFor(perRow)
+  }
+  rows = Math.ceil(n / perRow)
+  return {rows: rows, perRow: perRow, tabW: Math.max(1, Math.min(TAB_MAX_W, w))}
+}
+
+function lastSegment(path: string): string {
+  const parts = path.split("/").filter((p) => p.length > 0)
+  return parts.length > 0 ? parts[parts.length - 1] : path
+}
+
+/** Drops entries without a folder, dedupes by folder, falls back to the last path segment for labels. */
+function sanitizeTabs(tabs: DistrictTabInput[]): DistrictTabInput[] {
+  const out: DistrictTabInput[] = []
+  if (!Array.isArray(tabs)) return out
+  const seen: {[folder: string]: boolean} = {}
+  for (const t of tabs) {
+    if (!t || typeof t.folder !== "string") continue
+    const folder = t.folder.trim()
+    if (folder.length === 0 || seen[folder]) continue
+    seen[folder] = true
+    const label = typeof t.label === "string" && t.label.trim().length > 0 ? t.label.trim() : lastSegment(folder)
+    out.push({folder: folder, label: label})
+  }
+  return out
+}
 
 function nonEmpty(value: string, fallback: string): string {
   return typeof value === "string" && value.length > 0 ? value : fallback
@@ -98,6 +160,10 @@ export class CodeCityPlateHudUI extends BaseScriptComponent {
   /** Fires when the user pinches the OverviewButton. */
   public readonly onOverviewPressed: PublicApi<void> = this.overviewPressedEvent.publicApi()
 
+  private readonly districtTabPressedEvent = new Event<string>()
+  /** Fires with the tab's full folder path (e.g. "Assets/Scripts") when a DistrictTab is pinched (once per pinch). */
+  public readonly onDistrictTabPressed: PublicApi<string> = this.districtTabPressedEvent.publicApi()
+
   // Resolved surface roots (null = missing in the scene; that surface is a guarded no-op).
   private counterRoot: SceneObject | null = null
   private overviewRoot: SceneObject | null = null
@@ -128,6 +194,15 @@ export class CodeCityPlateHudUI extends BaseScriptComponent {
   private folderIcon: Image | null = null
   private folderText: Text | null = null
 
+  // DistrictTabs
+  private tabsRoot: SceneObject | null = null
+  private tabsCanvas: CanvasController | null = null
+  private tabs: DistrictTab[] = []
+  private tabRows: number = 0
+  private pendingTabDestroy: SceneObject[] = []
+  private tabDestroyEvent: DelayedCallbackEvent | null = null
+  private uiFont: Font | undefined = undefined
+
   // Placement (last applied by layoutForPlate).
   private plateSideCm: number = DEFAULT_PLATE_SIDE_CM
   private sideSign: number = -1
@@ -142,11 +217,16 @@ export class CodeCityPlateHudUI extends BaseScriptComponent {
     this.billboardEvent.bind(() => this.billboardTick())
     this.billboardEvent.enabled = false
 
+    this.tabDestroyEvent = this.createEvent("DelayedCallbackEvent") as DelayedCallbackEvent
+    this.tabDestroyEvent.bind(() => this.flushTabDestroy())
+
     this.counterRoot = this.findSurfaceRoot(ROOT_COUNTER)
     this.overviewRoot = this.findSurfaceRoot(ROOT_OVERVIEW)
     this.folderRoot = this.findSurfaceRoot(ROOT_FOLDER)
 
     const font = this.font && !isNull(this.font) ? this.font : undefined
+    this.uiFont = font
+    this.tabsRoot = this.ensureTabsRoot()
     this.tryBuild(this.counterRoot, ROOT_COUNTER, (r) => this.buildCounter(r, font))
     this.tryBuild(this.overviewRoot, ROOT_OVERVIEW, (r) => this.buildOverview(r, font))
     this.tryBuild(this.folderRoot, ROOT_FOLDER, (r) => this.buildFolder(r, font))
@@ -157,6 +237,7 @@ export class CodeCityPlateHudUI extends BaseScriptComponent {
     setShown(this.counterRoot, false)
     setShown(this.overviewRoot, false)
     setShown(this.folderRoot, false)
+    setShown(this.tabsRoot, false)
     this.refreshBillboard()
   }
 
@@ -175,7 +256,7 @@ export class CodeCityPlateHudUI extends BaseScriptComponent {
       const half = s / 2
       setLocalPos(this.counterRoot, new vec3(0, 1.6, half + 3.5))
       setLocalPos(this.overviewRoot, new vec3(side * (half + 3), 2.0, half + 3))
-      setLocalPos(this.folderRoot, new vec3(0, 13.5, -(half + 1.5)))
+      this.positionFolder()
     } catch (e) {
       print(`${TAG} layoutForPlate failed (${e}).`)
     }
@@ -253,10 +334,49 @@ export class CodeCityPlateHudUI extends BaseScriptComponent {
     }
   }
 
-  /** The resolved surface roots (RemainingCounter, OverviewButton, FolderLabel; missing ones omitted). */
+  /**
+   * Rebuilds the DistrictTabs row: one Button "DistrictTab/<folder>" per entry (label = short name,
+   * ellipsized). Single row centered over the plate's back edge at y 13 (CityAnchor-local), widths split
+   * evenly across the plate width (max 7 cm, 0.4 cm gaps); wraps to more rows when tabs would be < 3.5 cm.
+   * An empty array hides the row. citySide is accepted for contract symmetry (the row is centered).
+   */
+  public setDistrictTabs(tabs: {folder: string; label: string}[], plateSideCm: number, citySide: string): void {
+    try {
+      void citySide
+      const s =
+        typeof plateSideCm === "number" && isFinite(plateSideCm) && plateSideCm > 0
+          ? plateSideCm
+          : DEFAULT_PLATE_SIDE_CM
+      this.clearTabs()
+      const list = sanitizeTabs(tabs)
+      const root = this.tabsRoot && !isNull(this.tabsRoot) ? this.tabsRoot : this.ensureTabsRoot()
+      this.tabsRoot = root
+      if (!root || list.length === 0) {
+        this.tabRows = 0
+        setShown(root, false)
+      } else {
+        this.buildTabs(root, list, s)
+      }
+      this.positionFolder()
+    } catch (e) {
+      print(`${TAG} setDistrictTabs failed (${e}).`)
+    }
+    this.refreshBillboard()
+  }
+
+  /** Folder paths of the live tabs, in display order (empty when the row is hidden/cleared). */
+  public getDistrictTabFolders(): string[] {
+    const out: string[] = []
+    for (const t of this.tabs) {
+      if (t.so && !isNull(t.so)) out.push(t.folder)
+    }
+    return out
+  }
+
+  /** The resolved surface roots (RemainingCounter, OverviewButton, FolderLabel, DistrictTabs; missing ones omitted). */
   public getSurfaceRoots(): SceneObject[] {
     const roots: SceneObject[] = []
-    for (const root of [this.counterRoot, this.overviewRoot, this.folderRoot]) {
+    for (const root of [this.counterRoot, this.overviewRoot, this.folderRoot, this.tabsRoot]) {
       if (root && !isNull(root)) roots.push(root)
     }
     return roots
@@ -450,6 +570,147 @@ export class CodeCityPlateHudUI extends BaseScriptComponent {
     forceLayoutSafe(flex, ROOT_FOLDER, TAG)
   }
 
+  // ─── DistrictTabs ────────────────────────────────────────────────────────
+
+  /** Finds an authored DistrictTabs under CityUI or creates it at runtime (Canvas ensured while enabled). */
+  private ensureTabsRoot(): SceneObject | null {
+    try {
+      let root = findDirectChild(this.sceneObject, ROOT_TABS)
+      if (!root) root = createChildSceneObjectWithParentLayer(ROOT_TABS, this.sceneObject)
+      root.enabled = true
+      this.tabsCanvas = ensureCanvas(root, DEFAULT_PLATE_SIDE_CM, TAB_H, TAG)
+      return root
+    } catch (e) {
+      print(`${TAG} ${ROOT_TABS}: create failed (${e}); district tabs disabled.`)
+      return null
+    }
+  }
+
+  private buildTabs(root: SceneObject, list: DistrictTabInput[], plateSide: number): void {
+    const grid = computeTabGrid(list.length, plateSide)
+    const pitch = TAB_H + TAB_ROW_GAP
+    const blockH = grid.rows * TAB_H + (grid.rows - 1) * TAB_ROW_GAP
+    root.enabled = true
+    // Root = billboard pivot at the tab block's center; bottom row center stays at TABS_BOTTOM_ROW_Y.
+    root
+      .getTransform()
+      .setLocalPosition(
+        new vec3(0, TABS_BOTTOM_ROW_Y + ((grid.rows - 1) * pitch) / 2, -(plateSide / 2 + TABS_Z_OFFSET))
+      )
+    if (this.tabsCanvas) {
+      try {
+        this.tabsCanvas.setSize(new vec2(plateSide, blockH))
+      } catch (e) {
+        print(`${TAG} ${ROOT_TABS}: Canvas resize failed (${e}).`)
+      }
+    }
+    for (let i = 0; i < list.length; i++) {
+      const r = Math.floor(i / grid.perRow)
+      const c = i % grid.perRow
+      const inRow = Math.min(grid.perRow, list.length - r * grid.perRow)
+      const rowW = inRow * grid.tabW + (inRow - 1) * TAB_GAP
+      const x = -rowW / 2 + grid.tabW / 2 + c * (grid.tabW + TAB_GAP)
+      const y = ((grid.rows - 1) / 2 - r) * pitch
+      try {
+        const so = this.buildTab(root, list[i], grid.tabW, new vec3(x, y, 0))
+        this.tabs.push({folder: list[i].folder, so: so})
+      } catch (e) {
+        print(`${TAG} ${TAB_PREFIX}${list[i].folder}: build failed (${e}).`)
+      }
+    }
+    this.tabRows = grid.rows
+  }
+
+  /**
+   * One tab: backing (local z -0.05, slate-teal + light-cyan border) -> UIKit Button (Ghost, own
+   * Interactable + collider) -> white label at z +0.1. Paint order = hierarchy order under the row Canvas.
+   */
+  private buildTab(root: SceneObject, tab: DistrictTabInput, w: number, pos: vec3): SceneObject {
+    const so = createChildSceneObjectWithParentLayer(TAB_PREFIX + tab.folder, root)
+    so.getTransform().setLocalPosition(pos)
+    const backing = makeBacking(so, "DistrictTabBacking", w, TAB_H, TAB_RADIUS)
+    const folder = tab.folder
+
+    try {
+      const btn = so.createComponent(Button.getTypeName()) as Button
+      btn.setVariant({theme: "System3", shape: "Rectangle", style: "Ghost"})
+      btn.size = new vec3(w, TAB_H, 1)
+      btn.colliderFitElement = false
+      btn.colliderSize = new vec3(w, TAB_H, 1)
+      btn.colliderCenter = new vec3(0, 0, -0.5)
+      btn.playAudio = false
+      btn.initialize()
+      btn.onTriggerUp.add(() => this.fireTab(so, folder))
+      btn.onHoverEnter.add(() => setBackingHover(backing, true))
+      btn.onHoverExit.add(() => setBackingHover(backing, false))
+    } catch (e) {
+      print(`${TAG} ${TAB_PREFIX}${folder}: Button setup failed (${e}); label renders but is not interactive.`)
+    }
+
+    const labelSo = createChildSceneObjectWithParentLayer("DistrictTabLabel", so)
+    labelSo.getTransform().setLocalPosition(new vec3(0, 0, CONTENT_Z))
+    const label = labelSo.createComponent("Component.Text") as Text
+    if (this.uiFont) label.font = this.uiFont
+    label.text = tab.label
+    label.size = TAB_TEXT_SIZE
+    label.depthTest = true
+    label.horizontalAlignment = HorizontalAlignment.Center
+    label.verticalAlignment = VerticalAlignment.Center
+    label.horizontalOverflow = HorizontalOverflow.Ellipsis
+    label.verticalOverflow = VerticalOverflow.Truncate
+    const halfW = Math.max(0.2, w / 2 - TAB_LABEL_INSET)
+    label.layoutRect = Rect.create(-halfW, halfW, -TAB_H / 2, TAB_H / 2)
+    label.textFill.color = copy4(TEXT_PRIMARY)
+    return so
+  }
+
+  /**
+   * Retires the current tabs: disabled now (they may be mid-dispatch: a tab pinch often triggers the
+   * rebuild from inside its own onTriggerUp), destroyed on the next frame.
+   */
+  private clearTabs(): void {
+    for (const t of this.tabs) {
+      if (!t.so || isNull(t.so)) continue
+      t.so.enabled = false
+      this.pendingTabDestroy.push(t.so)
+    }
+    this.tabs = []
+    this.tabRows = 0
+    if (this.pendingTabDestroy.length > 0 && this.tabDestroyEvent) this.tabDestroyEvent.reset(0)
+  }
+
+  private flushTabDestroy(): void {
+    const pending = this.pendingTabDestroy
+    this.pendingTabDestroy = []
+    for (const so of pending) {
+      try {
+        if (so && !isNull(so)) so.destroy()
+      } catch (e) {
+        print(`${TAG} tab destroy failed (${e}).`)
+      }
+    }
+  }
+
+  private fireTab(so: SceneObject, folder: string): void {
+    if (!isShown(this.tabsRoot) || !so || isNull(so) || !so.enabled) return
+    try {
+      this.districtTabPressedEvent.invoke(folder)
+    } catch (e) {
+      print(`${TAG} onDistrictTabPressed listener threw (${e}).`)
+    }
+  }
+
+  /** FolderLabel above the tab block: y = max(16, top of tabs + clearance + half label height). */
+  private positionFolder(): void {
+    const half = this.plateSideCm / 2
+    let y = FOLDER_Y_MIN
+    if (this.tabRows > 0) {
+      const tabsTop = TABS_BOTTOM_ROW_Y + (this.tabRows - 1) * (TAB_H + TAB_ROW_GAP) + TAB_H / 2
+      y = Math.max(FOLDER_Y_MIN, tabsTop + FOLDER_CLEARANCE + FOLDER_H / 2)
+    }
+    setLocalPos(this.folderRoot, new vec3(0, y, -(half + FOLDER_Z_OFFSET)))
+  }
+
   // ─── State helpers ───────────────────────────────────────────────────────
 
   private applyCounterIcon(done: boolean): void {
@@ -480,7 +741,7 @@ export class CodeCityPlateHudUI extends BaseScriptComponent {
   private refreshBillboard(): void {
     if (!this.billboardEvent) return
     this.billboardEvent.enabled =
-      isShown(this.counterRoot) || isShown(this.overviewRoot) || isShown(this.folderRoot)
+      isShown(this.counterRoot) || isShown(this.overviewRoot) || isShown(this.folderRoot) || isShown(this.tabsRoot)
   }
 
   /** Rotation only: never writes positions. */
@@ -489,7 +750,7 @@ export class CodeCityPlateHudUI extends BaseScriptComponent {
       const camT = this.camera.get()
       if (!camT) return
       const camPos = camT.getWorldPosition()
-      for (const root of [this.counterRoot, this.overviewRoot, this.folderRoot]) {
+      for (const root of [this.counterRoot, this.overviewRoot, this.folderRoot, this.tabsRoot]) {
         if (!isShown(root)) continue
         const t = root.getTransform()
         const rot = billboardRotation(t.getWorldPosition(), camPos)

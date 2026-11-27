@@ -7,7 +7,7 @@
  *      roof, facing the user, with its file name, "+adds / -dels", its one-line commit message and
  *      path; the laptop screen stays clear.
  *  B = a changed file with a different commit message (farthest from A). Pinch -> the same card moves
- *      above B and shows B's data.
+ *      above B and shows B's data. Pinch B again -> the card folds; once more -> it unfolds.
  *  C = (if any) a changed binary file (binary: true in the data, git numstat "-") -> "이진 파일".
  * The commit line must be shown in full up to 100 characters (the card shrinks the text to fit 3
  * lines); beyond that an ellipsized ("…") prefix covering >= 60 % of the line is accepted.
@@ -143,6 +143,16 @@ export class CodeCityC3CardScenario extends Scenario {
       expect(textOf("InfoCardCommit") !== commitA, "commit line updated for the second building").toBe(true)
     }
     expect(main.getState().laptopScreenClear, "laptopScreenClear with the card moved").toBe(true)
+
+    // 2b. Pinching the same building again folds the card (user design 2026-11-28); nothing is checked.
+    await pinch(interactor, "Building/" + b.path)
+    await waitUntil(() => !req("InfoCard").isEnabledInHierarchy, 2000, () => `card did not fold on a second pinch of ${b.path}`)
+    await sleep(150)
+    expect(main.getState().selectedPath, "selection cleared after folding").toBe("")
+    expect(main.getState().remaining, "folding does not check anything").toBe(main.getState().totalChanged)
+    // ...and a third pinch unfolds it again.
+    await openCard(main, interactor, b.path)
+    expectCardFor(main, b.path)
 
     // 3. A binary file: no line counts in the data -> the card says "이진 파일" instead of "+0 / -0".
     if (binary) {

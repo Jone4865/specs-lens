@@ -104,9 +104,9 @@ export class CodeCityIKReachScenario extends Scenario {
     await waitUntil(() => req("InfoCard").isEnabledInHierarchy, 2000, () => "InfoCard never appeared")
     await sleep(600)
     const before = main.getState().remaining
-    trace = await ikPinch(ik, "InfoCard")
+    trace = await ikPinch(ik, "InfoCardConfirm")
     ok = await waitUntil(() => main.getState().remaining === before - 1, 2000).then(() => true, () => false)
-    results.push({name: "InfoCard", ok, trace})
+    results.push({name: "InfoCardConfirm", ok, trace})
     await sleep(600)
 
     // 4. The busiest district's grab strip.

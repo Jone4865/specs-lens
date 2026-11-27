@@ -556,6 +556,7 @@
   ScriptAsset: !<reference> 578aa71b-753a-4438-82e2-7f738cdbbc3b
   ScriptInputsDefault:
     hintText: true
+    confirmText: true
     badgeText: true
     binaryText: true
     font: true
@@ -564,6 +565,7 @@
   ScriptInputs:
     "":
       hintText: 한 번 더 집으면 확인
+      confirmText: 확인하기
       badgeText: 확인함
       binaryText: 이진 파일
       font: !<reference.Font> 00000000-0000-0000-0000-000000000000

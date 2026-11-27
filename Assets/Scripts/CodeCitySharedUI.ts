@@ -169,6 +169,20 @@ export function setBackingHover(rr: RoundedRectangle | null, hover: boolean): vo
   rr.borderColor = copy4(hover ? FRAME_BORDER_HOVER : FRAME_BORDER)
 }
 
+// Amber call-to-action face (InfoCard 확인하기). Warm mid-tone fill so the white label stays the brightest
+// element on the additive display; hover brightens fill + border like the 전체 button's amber highlight.
+export const ACCENT_FILL = new vec4(0.42, 0.27, 0.05, 0.9)
+export const ACCENT_FILL_HOVER = new vec4(0.6, 0.4, 0.1, 0.95)
+export const ACCENT_BORDER = new vec4(0.95, 0.72, 0.3, 0.85)
+export const ACCENT_BORDER_HOVER = new vec4(1.0, 0.88, 0.5, 1.0)
+
+/** Idle/hover colors for an amber call-to-action backing made by makeBacking. */
+export function setAccentHover(rr: RoundedRectangle | null, hover: boolean): void {
+  if (!rr || isNull(rr)) return
+  rr.backgroundColor = copy4(hover ? ACCENT_FILL_HOVER : ACCENT_FILL)
+  rr.borderColor = copy4(hover ? ACCENT_BORDER_HOVER : ACCENT_BORDER)
+}
+
 /** World-unit Canvas on a surface root (hierarchy sorting = paint order). Null + log on failure. */
 export function ensureCanvas(root: SceneObject, w: number, h: number, tag: string): CanvasController | null {
   try {

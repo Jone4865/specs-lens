@@ -43,6 +43,9 @@ import { makeGroup, makeBox, addBoxCollider } from "./CodeCityGeometry";
 
 type PlacementPhase = "idle" | "placing" | "placed";
 
+/** HUD roots already covered by hudBoxesLocal(); any other HUD surface root is measured from its visuals. */
+const FIXED_HUD_ROOT_NAMES = ["RemainingCounter", "OverviewButton", "FolderLabel"];
+
 interface ZoneLocal {
   minX: number;
   maxX: number;
@@ -109,6 +112,7 @@ export class CodeCityPlacementController extends BaseScriptComponent {
   private ghost: SceneObject | null = null;
   private edge: SceneObject | null = null;
   private camProvider: WorldCameraFinderProvider | null = null;
+  private hudRootsProvider: (() => SceneObject[]) | null = null;
 
   onAwake(): void {
     if (!isFinite(this.laptopGapCm)) this.laptopGapCm = 4;
@@ -257,6 +261,14 @@ export class CodeCityPlacementController extends BaseScriptComponent {
     return new vec3(x, anchorLocal.y, anchorLocal.z);
   }
 
+  /**
+   * Supplies the HUD surface roots (CodeCityPlateHudUI.getSurfaceRoots()). Roots other than the three
+   * fixed ones (e.g. the folder-tab row) join isLaptopScreenClear() via their enabled visuals' AABB.
+   */
+  setHudSurfaceProvider(provider: (() => SceneObject[]) | null): void {
+    this.hudRootsProvider = provider;
+  }
+
   /** TEST SURFACE: false if the city volume, the card or the HUD hides any part of the laptop screen. */
   isLaptopScreenClear(): boolean {
     if (!this.desk) return true;
@@ -271,6 +283,8 @@ export class CodeCityPlacementController extends BaseScriptComponent {
     if (placed) {
       const hud = hudBoxesLocal(this.plateSideCm, this.getCitySide() === "left" ? -1 : 1);
       for (let i = 0; i < hud.length; i++) boxes.push(hud[i]);
+      const extra = this.measuredHudBoxes();
+      for (let i = 0; i < extra.length; i++) boxes.push(extra[i]);
     }
     for (let i = 0; i < boxes.length; i++) {
       if (this.boxOccludes(boxes[i], frame, anchorWorld)) return false;
@@ -465,6 +479,53 @@ export class CodeCityPlacementController extends BaseScriptComponent {
    * the camera and the screen plane is projected onto that plane. The box occludes when the 2D
    * bounding rect of those projections overlaps the screen's [0,1] x [0,1].
    */
+  /** CityAnchor-local AABB of each enabled extra HUD root (union of its enabled mesh visuals). */
+  private measuredHudBoxes(): LocalBox[] {
+    const out: LocalBox[] = [];
+    if (!this.hudRootsProvider) return out;
+    let roots: SceneObject[] = [];
+    try {
+      roots = this.hudRootsProvider() || [];
+    } catch (e) {
+      return out;
+    }
+    const inv = this.getSceneObject().getTransform().getInvertedWorldTransform();
+    for (let i = 0; i < roots.length; i++) {
+      const root = roots[i];
+      if (!root || isNull(root) || !root.isEnabledInHierarchy) continue;
+      if (FIXED_HUD_ROOT_NAMES.indexOf(root.name) >= 0) continue;
+      const acc = { min: new vec3(Infinity, Infinity, Infinity), max: new vec3(-Infinity, -Infinity, -Infinity), any: false };
+      this.accumulateVisualBounds(root, inv, acc);
+      if (acc.any) out.push({ min: acc.min, max: acc.max });
+    }
+    return out;
+  }
+
+  private accumulateVisualBounds(
+    obj: SceneObject,
+    inv: mat4,
+    acc: { min: vec3; max: vec3; any: boolean }
+  ): void {
+    if (!obj.enabled) return;
+    const visuals = obj.getComponents("Component.BaseMeshVisual");
+    for (let v = 0; v < visuals.length; v++) {
+      const vis = visuals[v];
+      if (!vis || !vis.enabled) continue;
+      const a = vis.worldAabbMin();
+      const b = vis.worldAabbMax();
+      if (!isFinite(a.x) || !isFinite(b.x) || b.x < a.x) continue;
+      for (let c = 0; c < 8; c++) {
+        const p = inv.multiplyPoint(new vec3(c & 1 ? b.x : a.x, c & 2 ? b.y : a.y, c & 4 ? b.z : a.z));
+        acc.min = new vec3(Math.min(acc.min.x, p.x), Math.min(acc.min.y, p.y), Math.min(acc.min.z, p.z));
+        acc.max = new vec3(Math.max(acc.max.x, p.x), Math.max(acc.max.y, p.y), Math.max(acc.max.z, p.z));
+      }
+      acc.any = true;
+    }
+    for (let i = 0; i < obj.getChildrenCount(); i++) {
+      this.accumulateVisualBounds(obj.getChild(i), inv, acc);
+    }
+  }
+
   private boxOccludes(box: LocalBox, f: ScreenFrame, anchorWorld: mat4): boolean {
     const planeNum = f.n.dot(f.bl.sub(f.cam));
     let minU = Number.POSITIVE_INFINITY;

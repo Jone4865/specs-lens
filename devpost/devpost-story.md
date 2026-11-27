@@ -12,8 +12,8 @@ I'm a frontend developer, and I hand most backend and infrastructure work to AI 
 ### What it does
 Code City turns one pull request into a small city that stands on the empty part of your desk, **next to your laptop — never on top of its screen**.
 - **Folders are districts, files are buildings.** Only files the change touched are *under construction*; the more lines changed, the brighter their scaffolding glows. Untouched files stay small and dim and ignore pinches.
-- **Pinch a building** to get a card above it: file name, lines added/removed (or "binary file"), and the commit message. Read that diff on your laptop, look back, **pinch the card again** — the scaffolding comes down and the "remaining" counter drops. At zero it says *review complete*.
-- **Dense district?** Pinch its front edge to zoom that folder to the whole plate; **All** brings you back.
+- **Pinch a building** and a card unfolds above it: file name, lines added/removed (or "binary file"), and the commit message. Read that diff on your laptop, look back, and pinch **Confirm** on the card — the scaffolding comes down and the "remaining" counter drops. Pinch the building again to fold the card away. At zero it says *review complete*.
+- **Dense district?** Folder tabs float above the city; pinch a tab (or the district's front edge) to zoom that folder to the whole plate; **All** brings you back.
 - The plate follows your gaze across the desk and drops with one pinch; it stays within ~60 cm and on the laptop's left.
 - **The demo city is this lens's own repository:** the 48 files Snap's CLAD agents changed while building Code City (`2a755fb → 89aea87`). You review the agent that built the tool, with the tool.
 
@@ -31,13 +31,14 @@ The laptop screen is already full of the diff and the editor. Putting the same c
 |---|---|---|
 | Plate follows gaze, drops left of the laptop, screen never covered | `codecity-c1-place` | pass |
 | City matches the data: districts, buildings, markers, brightness by churn | `codecity-c2-city` | pass |
-| Card shows file, +/- lines, commit; moves to the next building | `codecity-c3-card` | pass |
-| Pinching the card again checks the file and decrements the counter | `codecity-c4-check` | pass |
+| Card unfolds with file, +/- lines, commit; moves to the next building; folds on a second pinch | `codecity-c3-card` | pass |
+| Confirm inside the card checks the file and decrements the counter | `codecity-c4-check` | pass |
 | District zoom and back to the whole city | `codecity-c5-zoom-busiest`, `codecity-c5-zoom-nested` | pass |
 
 ### Challenges
 - **Dense repositories.** With 48 changed files the overview could not keep 3 cm buildings, and an early layout let buildings overlap — hiding files. The layout now shrinks only the overview, never overlaps, and every zoomed level returns to full size.
-- **Pinch targets inside a city.** Buildings covered whole districts, and the plate's drag area stole district pinches. Each district now keeps a bright, building-free grab strip at its front edge, and the plate is dragged only by its rim.
+- **Pinch targets inside a city.** Buildings covered whole districts, and the plate's drag area stole district pinches. Each district now keeps a bright, building-free grab strip at its front edge, folder tabs float above the tallest building so no district is ever unreachable, and the plate is dragged only by its rim.
+- **Open, fold, confirm.** Trying it in the preview, "pinch the card again to confirm" felt wrong, so the card now unfolds and folds with the building, and reviewing is an explicit Confirm button inside the card.
 - **Additive display.** Dark materials disappear on glasses, so low-change markers moved from dark brown to pale amber and UI panels use dim tinted backings under bright text.
 
 ### Accomplishments
