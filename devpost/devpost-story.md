@@ -57,5 +57,5 @@ Describing the moment precisely (where things sit, when they appear, what a pinc
 Lens Studio 5.25 · SPECS · CLAD (Snap's Lens Studio agent toolkit) · Lens Studio MCP · LEAF · Spectacles Interaction Kit 4.0 · UI Kit 4.0 · TypeScript · Claude Code · Node.js · git
 
 ### Links
-- Repository: (공개 후 입력)
-- Demo video: (YouTube 공개 후 입력)
+- Repository: https://github.com/Jone4865/specs-lens
+- Demo video: https://youtu.be/LSgC_0DMqDs

@@ -4,7 +4,7 @@
 
 Built for **Learn AR with SPECS** (Devpost, round 2). Planned with the `plan-lens` interview, built with Snap's **CLAD** agents through the **Lens Studio MCP**, and verified with **LEAF** tests in Lens Studio's preview.
 
-- Demo video: _(YouTube link — to be added)_
+- Demo video: https://youtu.be/LSgC_0DMqDs (recorded from the Lens Studio Preview panel; narration is synthesized)
 - Design brief: [`devpost/design-brief.md`](devpost/design-brief.md)
 - Devpost story draft: [`devpost/devpost-story.md`](devpost/devpost-story.md)
 
